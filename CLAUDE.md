@@ -79,3 +79,5 @@ this repo. Reading this file before opening a tool call is mandatory.
 
 Drift between this file and the rest of the repo is the #1 risk.
 Update `CLAUDE.md` first, then implement.
+
+@./AGENTS.md

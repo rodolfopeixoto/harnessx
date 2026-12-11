@@ -1,5 +1,7 @@
 # AGENTS.md — Guidance for AI agents working on HarnessX
 
+Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. If this checkout has a local `STATE.md`, use it to identify work already in progress on this host.
+
 This file is the operational version of `CLAUDE.md`. Read it once per
 session and apply the rules below before touching code.
 

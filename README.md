@@ -1,5 +1,7 @@
 # HarnessX
 
+Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. If this checkout has a local `STATE.md`, use it to identify work already in progress on this host.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/go-1.21%2B-00ADD8.svg)](https://go.dev)
 [![Paper](https://img.shields.io/badge/paper-arXiv%202605.18747-b31b1b.svg)](https://arxiv.org/abs/2605.18747)
