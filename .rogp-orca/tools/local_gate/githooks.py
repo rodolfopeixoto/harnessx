@@ -21,18 +21,30 @@ HOOKS = ("pre-commit", "pre-push")
 def block(name):
     tools = env.tools_rel()
     verify = f'"$r/{tools}/verify.py"'
-    # Os hooks são do repositório inteiro: uma worktree numa branch anterior ao kit, sem nenhum rastro dele,
-    # não tem verify.py; aí o hook avisa e segue. Com o kit na worktree (pasta de suporte ou arquivo do kit
-    # rastreado) e sem verify.py, o portão não pode ser pulado em silêncio: o hook reprova.
-    traces = [f'"$r/{env.support_rel()}"'] if env.support_rel() else []
-    kit_here = " || ".join([*(f"[ -e {t} ]" for t in traces),
-                            f'[ -n "$(git -C "$r" ls-files -- "{tools}/verify.py" "{tools}/local_gate" | head -n 1)" ]'])
+    # Os hooks ficam no .git, compartilhado por todas as worktrees: cada branch pode estar numa revisão diferente
+    # do kit. O manifesto rastreado da worktree (.consumer-kit.json) diz se a revisão dela tem o portão.
+    support = env.SUPPORT.relative_to(env.ROOT).as_posix() if env.SUPPORT.is_relative_to(env.ROOT) else None
+    in_support = env.TOOLS.relative_to(env.SUPPORT).as_posix()
+    manifest = f"{support}/.consumer-kit.json" if support not in (None, ".") else ".consumer-kit.json"
+    # Portão instalado e quebrado: o manifesto lista verify.py ou local_gate, ou o Git os rastreia, e o verify.py
+    # não existe. Aí o hook reprova; o portão não pode ser pulado em silêncio.
+    grep = "grep -qs -e '\"%s/verify.py\"' -e '\"%s/local_gate/' \"$r/%s\"" % (in_support, in_support, manifest)
+    gated = " || ".join([grep,
+                         f'[ -n "$(git -C "$r" ls-files -- "{tools}/verify.py" "{tools}/local_gate" | head -n 1)" ]'])
+    # Kit de contexto numa revisão anterior ao portão (manifesto sem o portão, ou só a pasta de suporte).
+    traces = [f'[ -e "$r/{manifest}" ]', *([f'[ -e "$r/{env.support_rel()}" ]'] if env.support_rel() else [])]
+    old_kit = " || ".join(dict.fromkeys(traces))
+
     # Sem verify.py: `elif` (não `else if`, que o shellcheck reprova com SC1075 nos hooks versionados).
     def absent(fail):
-        return (f'elif {kit_here}; then\n'
-                f'  echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas {tools}/verify.py não existe. '
-                f'Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2\n'
+        return (f'elif {gated}; then\n'
+                f'  echo "rogp-gate: REPROVADO: o kit desta worktree inclui o portão, mas {tools}/verify.py não '
+                f'existe. Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2\n'
                 f'  {fail}\n'
+                f'elif {old_kit}; then\n'
+                f'  echo "rogp-gate: AVISO: esta branch tem o kit numa revisão sem o portão; portão NÃO executado. '
+                f'Atualize o kit nesta branch: setup_project.py <projeto> --upgrade-from '
+                f'<revision de {manifest}>." >&2\n'
                 f'else\n'
                 f'  echo "rogp-gate: AVISO: {tools}/verify.py ausente nesta worktree (branch anterior ao kit); '
                 f'portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2\n'

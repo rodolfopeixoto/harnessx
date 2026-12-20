@@ -214,6 +214,37 @@
     }
    }
   },
+  "trivy": {
+   "version": "0.77.0",
+   "repo": "aquasecurity/trivy",
+   "published": "2026-12-01T10:54:41Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+     "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+     "size": 53080331,
+     "member": "trivy"
+    },
+    "linux-arm64": {
+     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-ARM64.tar.gz",
+     "sha256": "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595",
+     "size": 47708446,
+     "member": "trivy"
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_macOS-64bit.tar.gz",
+     "sha256": "80418b41b3371b2013a28d438f6051e0d430ba6619a71efb4bcb423b367fdfd7",
+     "size": 54173535,
+     "member": "trivy"
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_macOS-ARM64.tar.gz",
+     "sha256": "83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5",
+     "size": 50112717,
+     "member": "trivy"
+    }
+   }
+  },
   "biome": {
    "version": "2.6.11",
    "repo": "biomejs/biome",
@@ -442,10 +473,46 @@
   },
   "gems": [
    {
+    "name": "activesupport",
+    "version": "8.1.4.1",
+    "sha256": "16ac4f341ca65c85a1fcdb8ac73f68891aae9e3c4a6f9c3a27daed8b00017ed7",
+    "published": "2026-11-04T02:47:05Z"
+   },
+   {
     "name": "ast",
     "version": "2.4.3",
     "sha256": "954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383",
     "published": "2025-03-19T18:49:27Z"
+   },
+   {
+    "name": "base64",
+    "version": "0.3.0",
+    "sha256": "27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b",
+    "published": "2025-05-30T06:24:37Z"
+   },
+   {
+    "name": "concurrent-ruby",
+    "version": "1.3.8",
+    "sha256": "b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1",
+    "published": "2026-07-19T13:35:54Z"
+   },
+   {
+    "name": "connection_pool",
+    "version": "3.0.3",
+    "sha256": "e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e",
+    "published": "2026-11-16T15:44:17Z"
+   },
+   {
+    "name": "drb",
+    "version": "2.3.0",
+    "sha256": "f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118",
+    "published": "2026-12-08T10:10:01Z"
+   },
+   {
+    "name": "i18n",
+    "version": "1.15.2",
+    "sha256": "00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5",
+    "published": "2026-06-19T21:55:59Z"
    },
    {
     "name": "language_server-protocol",
@@ -460,6 +527,18 @@
     "published": "2023-07-07T14:12:03Z"
    },
    {
+    "name": "logger",
+    "version": "1.7.0",
+    "sha256": "196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203",
+    "published": "2025-03-27T01:33:44Z"
+   },
+   {
+    "name": "minitest",
+    "version": "6.1.0",
+    "sha256": "ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e",
+    "published": "2026-11-06T20:57:34Z"
+   },
+   {
     "name": "parallel",
     "version": "2.3.0",
     "sha256": "f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f",
@@ -470,6 +549,12 @@
     "version": "3.3.14.0",
     "sha256": "62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f",
     "published": "2026-11-19T02:30:22Z"
+   },
+   {
+    "name": "rack",
+    "version": "3.2.9",
+    "sha256": "8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc",
+    "published": "2026-11-20T23:14:58Z"
    },
    {
     "name": "rainbow",
@@ -496,10 +581,64 @@
     "published": "2026-11-25T10:19:09Z"
    },
    {
+    "name": "rubocop-capybara",
+    "version": "3.1.0",
+    "sha256": "1712900b04178272b643f7bffa385f7b1d157c4f83a0ad502ae10690e18f5096",
+    "published": "2026-10-16T09:21:50Z"
+   },
+   {
+    "name": "rubocop-factory_bot",
+    "version": "2.28.0",
+    "sha256": "4b17fc02124444173317e131759d195b0d762844a71a29fe8139c1105d92f0cb",
+    "published": "2025-11-12T12:31:59Z"
+   },
+   {
+    "name": "rubocop-performance",
+    "version": "1.27.0",
+    "sha256": "eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce",
+    "published": "2026-08-16T05:00:19Z"
+   },
+   {
+    "name": "rubocop-rails",
+    "version": "2.38.0",
+    "sha256": "6e2b7c532efa95e3050371bec20b8f5b025662acead8bc70ee31f0e3e6fa2f06",
+    "published": "2026-09-20T13:42:20Z"
+   },
+   {
+    "name": "rubocop-rake",
+    "version": "0.7.1",
+    "sha256": "3797f2b6810c3e9df7376c26d5f44f3475eda59eb1adc38e6f62ecf027cbae4d",
+    "published": "2025-02-16T10:09:32Z"
+   },
+   {
+    "name": "rubocop-rspec",
+    "version": "3.11.0",
+    "sha256": "3be37ecf0330634f4e53e0491ed71424daf004e33120bb6c7c5e17d67267c091",
+    "published": "2026-11-27T12:03:53Z"
+   },
+   {
+    "name": "rubocop-rspec_rails",
+    "version": "2.33.0",
+    "sha256": "669e0a7a9a5fca6d6ccaf853ac65b5b8bdfde3519f604616f2c5278cbf565689",
+    "published": "2026-10-07T08:51:25Z"
+   },
+   {
     "name": "ruby-progressbar",
     "version": "1.13.0",
     "sha256": "80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33",
     "published": "2023-03-04T06:44:46Z"
+   },
+   {
+    "name": "securerandom",
+    "version": "0.4.1",
+    "sha256": "cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1",
+    "published": "2024-12-16T05:43:29Z"
+   },
+   {
+    "name": "tzinfo",
+    "version": "2.0.6",
+    "sha256": "8daf828cc77bcf7d63b0e3bdb6caa47e2272dcfaf4fbfe46f8c3a9df087a829b",
+    "published": "2023-01-28T20:27:53Z"
    },
    {
     "name": "unicode-display_width",
@@ -512,12 +651,28 @@
     "version": "4.3.0",
     "sha256": "11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce",
     "published": "2026-09-20T06:44:18Z"
+   },
+   {
+    "name": "uri",
+    "version": "1.1.3",
+    "sha256": "7b986f923a60080ee7ca286604c8649f22a9f29a96792e1d18e72fab40cef1bc",
+    "published": "2026-12-11T02:33:52Z"
    }
+  ],
+  "plugins": [
+   "rubocop-rails",
+   "rubocop-rspec",
+   "rubocop-performance",
+   "rubocop-rake",
+   "rubocop-capybara",
+   "rubocop-factory_bot",
+   "rubocop-rspec_rails"
   ],
   "provided": [
    "json",
    "prism",
-   "racc"
+   "racc",
+   "bigdecimal"
   ]
  }
 }

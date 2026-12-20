@@ -10,7 +10,7 @@ Regras de composição:
   linter do kit, com a configuração do projeto quando existe, senão a padrão.
 - Segurança roda sempre e não pode ser desligada: segredos (gitleaks), SAST
   (opengrep), dependências (osv-scanner, govulncheck), Dockerfile (hadolint) e IaC
-  (regras de Terraform, Kubernetes e Compose do opengrep).
+  (regras de Terraform, Kubernetes e Compose do opengrep e `trivy config`, GATE-004).
 - `pre-commit` é rápido: só arquivos preparados, linters por arquivo e segredos.
   `pre-push` e `full` rodam tudo.
 - `advisory` (só por gate.json) roda por último e informa sem reprovar: serve para
@@ -19,6 +19,7 @@ Regras de composição:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path, PurePosixPath
 import json
 import re
@@ -36,7 +37,7 @@ STAGES = ("full", "pre-push", "pre-commit")
 LINTED = ("python", "javascript", "typescript", "go", "rust", "ruby", "shell", "yaml", "json", "toml", "markdown",
           "docker", "terraform")
 SECURITY_IDS = ("security:secrets", "security:secrets-history", "security:secrets-worktree", "security:sast",
-                "security:deps", "security:dockerfile", "security:govulncheck")
+                "security:deps", "security:dockerfile", "security:iac", "security:govulncheck")
 
 
 @dataclass
@@ -90,12 +91,13 @@ class Plan:
         return sorted(self.steps, key=lambda s: PHASES.index(s.phase))
 
 
-def default_config_path(name):
+def default_config_path(name, project=None):
     """Configuração padrão do kit materializada no cache (usada quando o projeto não tem a sua)."""
-    folder = tools.home() / "defaults"
+    content = defaults.content(name, project)
+    # Variante (biome.json com decorators) em pasta própria: o Biome recebe a pasta, não o arquivo.
+    folder = tools.home() / "defaults" / ("" if content == defaults.FILES[name][1] else "decorators")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
-    content = defaults.FILES[name][1]
     if not path.is_file() or path.read_text(encoding="utf-8") != content:
         path.write_text(content, encoding="utf-8")
     return str(path)
@@ -236,26 +238,39 @@ def test_steps(plan):
 
 
 # ------------------------------------------------------------------ lint
-def project_lint(plan):
-    """Comandos de lint do projeto e as linguagens que cobrem."""
-    project = plan.project
-    covered = set()
+def lint_coverage(project):
+    """Linguagens que os comandos de lint do projeto cobrem (gate.json, `make lint`, script lint do package.json).
+
+    Única regra de cobertura do portão: um comando só cobre uma linguagem quando chama um linter conhecido dela
+    (`detect.LINT_TOOLS`). Um script lint que só roda `tsc --noEmit` não cobre JavaScript nem TypeScript: o
+    portão completo roda o linter do kit, o mesmo que o pre-commit roda nos arquivos preparados.
+    """
     spec = project.config.get("lint") or {}
-    if _commands(plan, "lint", "lint"):
-        covered |= set(spec.get("covers") or project.lint_covers(" ".join(spec.get("commands") or [])))
-    else:
-        target = project.make_target("lint")
-        if target:
+    declared = set(spec.get("covers") or [])
+    commands = spec.get("commands") or []
+    if commands:
+        return declared | (set() if spec.get("covers") else project.lint_covers(" ".join(commands)))
+    covered = set(declared)
+    target = project.make_target("lint")
+    if target:
+        covered |= project.lint_covers(project.make_recipes.get(target, ""))
+    name = project.script("lint")
+    if name:
+        covered |= project.lint_covers(project.script_text(name))
+    return covered
+
+
+def project_lint(plan):
+    """Passos com os comandos de lint do projeto. Devolve as linguagens que cobrem (lint_coverage)."""
+    project = plan.project
+    if not _commands(plan, "lint", "lint"):
+        if project.make_target("lint"):
             plan.add(Step("lint:make", "lint", "make lint", ["make", "lint"], origin="projeto"))
-            covered |= project.lint_covers(project.make_recipes.get(target, ""))
         name = project.script("lint")
         if name:
             plan.add(Step("lint:node", "lint", f"script lint do package.json ({project.package_manager()})",
                           project.run_script(name), origin="projeto"))
-            text = project.script_text(name)
-            found = project.lint_covers(text)
-            covered |= found or {"javascript", "typescript"}
-    return covered
+    return lint_coverage(project)
 
 
 def config_flag(project, check, name, flag):
@@ -268,8 +283,12 @@ def config_flag(project, check, name, flag):
 def lint_steps(plan, files=None):
     project = plan.project
     staged = files is not None
-    covered = set() if staged else project_lint(plan)
-    covered |= set((project.config.get("lint") or {}).get("covers") or [])
+    # Completo: o kit roda o linter das linguagens que os comandos do projeto não cobrem (lint_coverage).
+    # Pre-commit: linter por arquivo em tudo que foi preparado (com a configuração do projeto quando existe),
+    # salvo o que gate.json declara em lint.covers. Toda linguagem que o pre-commit verifica o completo também
+    # verifica, pelo kit ou por um comando do projeto que chama um linter dela.
+    declared = set((project.config.get("lint") or {}).get("covers") or [])
+    covered = declared if staged else project_lint(plan)
     plan.covered |= covered
 
     def pick(*languages):
@@ -300,11 +319,17 @@ def lint_steps(plan, files=None):
                                     "adicione eslint às devDependencies e instale"))
         else:
             argv = [tools.path("biome"), "lint", "--error-on-warnings", "--no-errors-on-unmatched"]
+            cwd, files = ".", js
             if not project.biome_config():
                 # A config padrão fica no cache, fora do Git: sem --vcs-root o Biome procura o .gitignore lá.
-                argv += ["--config-path=" + str(Path(default_config_path("biome.json")).parent),
-                         "--vcs-root=" + str(env.ROOT)]
-            plan.add(Step("lint:js", "lint", "biome lint", argv, tools=("biome",), files=js))
+                folder = Path(default_config_path("biome.json", project)).parent
+                argv += ["--config-path=" + str(folder), "--vcs-root=" + str(env.ROOT)]
+                if folder.name == "decorators":
+                    # O Biome 2.6 só aplica javascript.parser de uma config que está sob a pasta de trabalho:
+                    # roda do ancestral comum da raiz e do cache, com os arquivos em caminho absoluto.
+                    cwd = os.path.commonpath([str(env.ROOT), str(folder)])
+                    files = [str(env.ROOT / name) for name in js]
+            plan.add(Step("lint:js", "lint", "biome lint", argv, cwd=cwd, tools=("biome",), files=files))
     if "go" not in covered and pick("go"):
         if staged:
             plan.add(Step("lint:go-fmt", "lint", "gofmt", builtin="gofmt", files=pick("go")))
@@ -367,10 +392,24 @@ def ruby_steps(plan, files, staged):
     managed = tools.ruby_env()
     plan.add(Step("lint:ruby-sintaxe", "lint", f"ruby -wc (Ruby {tools.RUBY['version']} do portão)",
                   [tools.path("ruby"), "-wc"], builtin="ruby_syntax", files=files, tools=("ruby",), env=managed))
+    # Sem config na raiz, o padrão do kit entra como config de usuário (XDG) e não com --config: com --config o
+    # RuboCop ignoraria toda .rubocop.yml aninhada, e os arquivos dela seriam verificados com regras erradas.
+    rubocop_env = {**managed, **({} if Project.rubocop_config(project) else {"XDG_CONFIG_HOME": rubocop_xdg()})}
+    # Verificação interna: roda o RuboCop e, se uma config pede um plugin fora do lock, explica qual e como resolver.
     plan.add(Step("lint:ruby", "lint", "rubocop (Ruby do portão)",
-                  [*tools.rubocop_argv(), "--force-exclusion", "--cache", "false", "--format", "emacs",
-                   *config_flag(project, Project.rubocop_config, ".rubocop.yml", "--config")],
-                  files=files, tools=("ruby",), env=managed))
+                  [*tools.rubocop_argv(), "--force-exclusion", "--cache", "false", "--format", "emacs"],
+                  builtin="rubocop", files=files, tools=("ruby",), env=rubocop_env))
+
+
+def rubocop_xdg():
+    """Pasta XDG com o `.rubocop.yml` padrão do kit em rubocop/config.yml (config de usuário do RuboCop)."""
+    folder = tools.home() / "defaults" / "xdg" / "rubocop"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "config.yml"
+    content = defaults.FILES[".rubocop.yml"][1]
+    if not path.is_file() or path.read_text(encoding="utf-8") != content:
+        path.write_text(content, encoding="utf-8")
+    return str(folder.parent)
 
 
 def version_satisfies(version, constraints):
@@ -514,6 +553,13 @@ def security_steps(plan, refs=None):
         plan.add(Step("security:dockerfile", "security", "hadolint (Dockerfile)",
                       [tools.path("hadolint"), "--failure-threshold", "warning"], tools=("hadolint",),
                       files=project.dockerfiles()))
+    iac = project.trivy_files()
+    if iac:
+        kinds = {"docker": "Dockerfile", "compose": "Compose", "kubernetes": "Kubernetes", "helm": "Helm",
+                 "terraform": "Terraform"}
+        plan.add(Step("security:iac", "security", "trivy config (" + ", ".join(kinds[k] for k in kinds if k in iac)
+                      + "; reprova em HIGH e CRITICAL)", builtin="trivy_config", tools=("trivy",),
+                      files=sorted({f for files in iac.values() for f in files})))
     spec = project.config.get("security") or {}
     _commands(plan, "security", "security")
     if not spec.get("commands"):

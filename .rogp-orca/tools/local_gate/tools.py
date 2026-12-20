@@ -3,7 +3,7 @@
 Tudo fica por máquina em `~/.cache/rogp-gate` (ou `ROGP_GATE_HOME`), compartilhado
 entre projetos e worktrees, igual ao ambiente de embeddings do motor de contexto:
 
-- binários (gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, tofu, biome)
+- binários (gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, tofu, trivy, biome)
   baixados das releases fixadas e conferidos pelo sha256 antes de ficarem executáveis;
 - ruff, yamllint e rumdl num venv próprio, instalados com `--require-hashes --no-deps
   --only-binary=:all:`;
@@ -11,8 +11,8 @@ entre projetos e worktrees, igual ao ambiente de embeddings do motor de contexto
 - Ruby portátil (jdx/ruby no Linux, rv-ruby no macOS) e RuboCop com as dependências, todos conferidos pelo sha256,
   para lint de Ruby em máquina sem Ruby do sistema (GATE-003);
 - regras de segurança do semgrep-rules (formato aceito pelo opengrep) de um commit fixo, conferido pelo sha256;
-- a base de vulnerabilidades do osv-scanner, que é dado e não ferramenta: é
-  atualizada quando há rede e usada do cache quando não há.
+- a base de vulnerabilidades do osv-scanner e a do Trivy (só no `verify.py image`), que são dado e não
+  ferramenta: são atualizadas quando há rede e usadas do cache quando não há.
 
 Linux e macOS, x86_64 e arm64. Outra plataforma é pendência explícita.
 """
@@ -437,6 +437,9 @@ def install_ruby(log=print):
          "--install-dir", str(gem_home()), "--bindir", str(gem_home() / "bin"), *map(str, gems)], "gem install falhou")
     shutil.rmtree(downloads, ignore_errors=True)
     check = run([*rubocop_argv(), "--version"], "RuboCop instalado não executa")
+    # Cada plugin fixado carrega junto com o RuboCop (mesmas versões das dependências), como numa config real.
+    run([str(ruby), "-e", "ARGV.each { |name| require name }", "rubocop", *RUBY.get("plugins", [])],
+        "plugins do RuboCop não carregam")
     (folder / ".complete").write_text(json.dumps({"sha256": entry["sha256"], "rubocop": check.stdout.strip()}) + "\n")
     return folder
 

@@ -5,10 +5,10 @@ import argparse
 import json
 import sys
 
-from . import VERSION, env, githooks, plan as planning, provision, runner, tools
+from . import VERSION, env, githooks, iac, plan as planning, provision, runner, tools
 from .detect import Project
 
-COMMANDS = ("run", "plan", "check", "setup", "tools", "hooks", "status")
+COMMANDS = ("run", "plan", "check", "setup", "tools", "hooks", "status", "image")
 
 
 def build_parser():
@@ -46,6 +46,12 @@ def build_parser():
     h.add_argument("action", choices=["install", "check"])
 
     sub.add_parser("status", help="último resultado do portão completo")
+
+    i = sub.add_parser("image", help="release, fora do portão: vulnerabilidades, segredos e configuração de uma imagem "
+                                     "construída localmente (Trivy), com SBOM CycloneDX")
+    i.add_argument("image", help="nome de imagem local (Docker ou Podman), tarball do `docker save` ou pasta/tarball OCI")
+    i.add_argument("--sbom", help="arquivo do SBOM CycloneDX (padrão: sbom-<imagem>.cdx.json na pasta atual)")
+    i.add_argument("--platform", help="plataforma de uma imagem multiplataforma (os/arch)")
     return parser
 
 
@@ -147,6 +153,9 @@ def dispatch(args):
         for line in pending:
             print("Pendência:", line)
         return 1 if pending else 0
+    if args.command == "image":
+        return iac.scan_image(args.image, sbom=args.sbom, platform=args.platform,
+                              log=lambda m: print(m, file=sys.stderr), out=print)
     if args.command == "status":
         last = runner.last(full=True)
         if not last:

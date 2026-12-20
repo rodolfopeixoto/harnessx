@@ -42,10 +42,19 @@ def _exclude_locally(names):
 def lint_defaults(project, check=False):
     """Configs padrão que faltam na raiz. Devolve (pendências, feitos)."""
     pending, done, created = [], [], []
+    # Linguagem que um lint do projeto já cobre (gate.json, make lint, script lint) não recebe config padrão:
+    # mesma regra do portão (plan.lint_coverage).
+    covered = planning.lint_coverage(project)
     for name, (language, content, checker) in defaults.FILES.items():
         present = project.has(language) or (language == "javascript" and project.has("typescript"))
         if language == "go":
             present = "." in project.go_modules()
+        if language == "javascript":
+            needed = {lang for lang in ("javascript", "typescript") if project.has(lang)} or {"javascript"}
+            if needed <= covered:
+                continue
+        elif language in covered:
+            continue
         if not present:
             continue
         has_config = getattr(project, checker)()
@@ -54,6 +63,10 @@ def lint_defaults(project, check=False):
             current = target.read_text(encoding="utf-8") if target.is_file() and not target.is_symlink() else None
             pending += [f"{name} é o padrão antigo do kit: {why} (procedures/LOCAL_GATE.md#configs-padrão-antigas)"
                         for old, why in defaults.OUTDATED.get(name, []) if current == old]
+            wanted = defaults.content(name, project)
+            if current is not None and current != wanted and current == content:
+                pending.append(f"{name} é o padrão do kit sem a variante deste projeto ({defaults.DECORATORS_WHY}); "
+                               f"apague-o e rode `verify.py setup` (procedures/LOCAL_GATE.md#biome-com-decorators)")
             continue
         if check:
             pending.append(f"Lint de {language} sem configuração do projeto: o setup instala {name} (padrão do kit)")
@@ -61,9 +74,11 @@ def lint_defaults(project, check=False):
         if target.is_symlink():
             pending.append(f"{name} é link simbólico; não alterado")
             continue
-        target.write_text(content, encoding="utf-8")
+        wanted = defaults.content(name, project)
+        target.write_text(wanted, encoding="utf-8")
         created.append(name)
-        done.append(f"Configuração padrão de lint instalada: {name}")
+        done.append(f"Configuração padrão de lint instalada: {name}"
+                    + (f" ({defaults.DECORATORS_WHY})" if wanted != content else ""))
     if created and scope() == "local" and env.is_git():
         _exclude_locally(created)
     return pending, done

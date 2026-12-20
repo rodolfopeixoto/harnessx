@@ -12,7 +12,7 @@
     - bandit e gosec: cobrem uma linguagem só.
   - **Dependências:**
     - npm/pnpm audit, pip-audit e bundler-audit: um por ecossistema, todos exigem rede e alguns exigem o ambiente instalado.
-    - Trivy: duplica o que osv-scanner, hadolint e opengrep já cobrem, e mantém uma base própria grande.
+    - Trivy: duplica o que osv-scanner, hadolint e opengrep já cobrem, e mantém uma base própria grande. Ele entrou depois só para configuração de IaC e scan de imagem ([GATE-004](GATE-004-trivy-iac-e-imagem.md)); dependências continuam com o osv-scanner.
   - **IaC:**
     - Checkov: dezenas de dependências Python, difíceis de fixar com hash.
     - tfsec: incorporado ao Trivy.
@@ -25,7 +25,7 @@
   |---|---|---|
   | Segredos | gitleaks 8.30.1 | binário único, offline, modos `--staged`, histórico e stdin |
   | SAST | opengrep 2.1.0 + semgrep-rules em commit fixo | fork aberto do Semgrep (LGPL), binário único. As regras ficam em cache, só as de segurança, sem as de auditoria: fora as pastas `audit`, sai todo arquivo cujas regras têm `metadata.subcategory: audit`, como no conjunto padrão do registro (no commit fixado: 345 de 768 arquivos, com as 342 regras `vuln`). O opengrep-rules foi descartado por estar parado desde janeiro de 2025 |
-  | IaC e Kubernetes/Compose | mesmas regras (terraform, yaml, dockerfile) | sem ferramenta extra |
+  | IaC e Kubernetes/Compose | mesmas regras (terraform, yaml, dockerfile) | sem ferramenta extra. Somam-se ao `trivy config` da [GATE-004](GATE-004-trivy-iac-e-imagem.md) |
   | Dependências | osv-scanner 2.7.1 | todos os lockfiles numa ferramenta, com base local por ecossistema (`--offline-vulnerabilities`) |
   | Dependências Go | govulncheck v1.11.0 | análise de alcance; `go install` com checksum do sumdb |
   | Dockerfile | hadolint 2.16.1 | padrão de mercado, binário único |

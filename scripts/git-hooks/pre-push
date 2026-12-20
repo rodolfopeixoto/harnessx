@@ -5,9 +5,11 @@ cat > "$rogp_refs"
 r=$(git rev-parse --show-toplevel) || { rm -f "$rogp_refs"; exit 1; }
 if [ -f "$r/.rogp-orca/tools/verify.py" ]; then
   python3 "$r/.rogp-orca/tools/verify.py" --stage pre-push --remote "$1" < "$rogp_refs" || { rm -f "$rogp_refs"; exit 1; }
-elif [ -e "$r/.rogp-orca" ] || [ -n "$(git -C "$r" ls-files -- ".rogp-orca/tools/verify.py" ".rogp-orca/tools/local_gate" | head -n 1)" ]; then
-  echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas .rogp-orca/tools/verify.py não existe. Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2
+elif grep -qs -e '"tools/verify.py"' -e '"tools/local_gate/' "$r/.rogp-orca/.consumer-kit.json" || [ -n "$(git -C "$r" ls-files -- ".rogp-orca/tools/verify.py" ".rogp-orca/tools/local_gate" | head -n 1)" ]; then
+  echo "rogp-gate: REPROVADO: o kit desta worktree inclui o portão, mas .rogp-orca/tools/verify.py não existe. Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2
   rm -f "$rogp_refs"; exit 1
+elif [ -e "$r/.rogp-orca/.consumer-kit.json" ] || [ -e "$r/.rogp-orca" ]; then
+  echo "rogp-gate: AVISO: esta branch tem o kit numa revisão sem o portão; portão NÃO executado. Atualize o kit nesta branch: setup_project.py <projeto> --upgrade-from <revision de .rogp-orca/.consumer-kit.json>." >&2
 else
   echo "rogp-gate: AVISO: .rogp-orca/tools/verify.py ausente nesta worktree (branch anterior ao kit); portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2
 fi

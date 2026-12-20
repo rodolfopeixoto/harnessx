@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from . import env, gitenv, plan as planning, tools
+from . import env, gitenv, iac, plan as planning, tools
 
 CHUNK = 400
 TAIL_LINES = 60
@@ -76,6 +76,8 @@ def _builtin(step, project):
             if code or "warning" in output:
                 failures.append(output.strip())
         return int(bool(failures)), "\n".join(failures) or f"{len(step.files)} arquivo(s) Ruby com sintaxe válida"
+    if name == "rubocop":
+        return _rubocop(step)
     if name == "secrets_worktree":
         return _secrets_worktree()
     if name == "sast":
@@ -84,6 +86,8 @@ def _builtin(step, project):
         return _osv()
     if name == "govulncheck":
         return _govulncheck(step)
+    if name == "trivy_config":
+        return iac.config_scan(project, gate_dir() / "trivy")
     raise ValueError(f"verificação interna desconhecida: {name}")
 
 
@@ -108,6 +112,33 @@ def log_name(step_id):
     distintos nunca colidirem (`lint:go-tools/a` e `lint:go-tools_a`)."""
     safe = re.sub(r"[^A-Za-z0-9_-]+", "_", step_id).strip("_") or "passo"
     return f"{safe}-{hashlib.sha256(step_id.encode()).hexdigest()[:8]}.log"
+
+
+# Como o RuboCop (e o Ruby) avisam que uma config pede algo que não está instalado.
+MISSING_PLUGIN = re.compile(r"cannot load such file -- ([\w./-]+)|Failed to load plugin `([^`]+)`"
+                            r"|Gem::MissingSpecError.*?'([\w.-]+)'|[Cc]ould not find (?:gem )?'([\w.-]+)'")
+
+STACK_FRAME = re.compile(r"^\s*(from )?\S+:\d+:in [`'<]")
+
+
+def _rubocop(step):
+    """RuboCop gerenciado em lotes. Uma config com plugin fora do lock reprova com o nome dele e a saída."""
+    code, chunks = 0, []
+    for start in range(0, len(step.files), CHUNK):
+        batch_code, output = _run_capture([*step.argv, *step.files[start:start + CHUNK]], extra_env=step.env)
+        chunks.append(output)
+        code = code or batch_code
+    output = "".join(chunks)
+    missing = sorted({next(g for g in match.groups() if g) for match in MISSING_PLUGIN.finditer(output)})
+    if code and missing:
+        # A pilha de chamadas do Ruby não ajuda quem lê: fica só a mensagem do RuboCop.
+        output = "\n".join(line for line in output.splitlines() if not STACK_FRAME.match(line)) + "\n"
+        pinned = ", ".join(tools.RUBY.get("plugins", [])) or "nenhum"
+        output += (f"\nO RuboCop do portão não tem {', '.join(missing)}, pedido por uma .rubocop.yml (require: ou "
+                   f"plugins:). Plugins fixados no portão: {pinned}. O RuboCop parou nessa configuração, e os arquivos "
+                   "que ela cobre não foram verificados. Para usar outro plugin, rode o RuboCop do projeto: ponha rubocop e o plugin no Gemfile, rode `bundle "
+                   "install` e deixe `bundle` no PATH; ou tire o plugin da configuração.")
+    return code, output
 
 
 def _run_capture(argv, cwd=None, expect_empty=False, empty_message="", input_text=None, extra_env=None):

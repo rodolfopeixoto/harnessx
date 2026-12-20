@@ -58,6 +58,25 @@ BIOME = """\
 }
 """
 
+# Projetos com decorators legados do TypeScript (NestJS, Vendure, TypeORM: experimentalDecorators ou
+# emitDecoratorMetadata em algum tsconfig). Sem unsafeParameterDecoratorsEnabled, `@Param("id") id` é erro de
+# parse e o parâmetro vira noUnusedFunctionParameters. useImportType desligado: com emitDecoratorMetadata, a
+# classe injetada no construtor precisa existir em tempo de execução, e `import type` quebra a injeção.
+BIOME_DECORATORS = BIOME.replace(
+    '  "linter": { "enabled": true, "rules": { "preset": "recommended" } }\n',
+    '  "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },\n'
+    '  "linter": { "enabled": true, "rules": { "preset": "recommended", "style": { "useImportType": "off" } } }\n')
+DECORATORS_WHY = ("tsconfig com experimentalDecorators/emitDecoratorMetadata: parâmetros com decorator "
+                  "(unsafeParameterDecoratorsEnabled) e useImportType desligado para a injeção de dependência")
+
+
+def content(name, project=None):
+    """Conteúdo padrão de `name` para este projeto (biome.json muda com decorators legados)."""
+    if name == "biome.json" and project is not None and project.ts_decorators():
+        return BIOME_DECORATORS
+    return FILES[name][1]
+
+
 # Padrões que o kit já gravou e que a ferramenta fixada hoje rejeita ou avisa. O setup não sobrescreve
 # configuração do projeto: `setup --check` acusa o arquivo idêntico a um destes (LOCAL_GATE.md).
 OUTDATED = {
