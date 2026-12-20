@@ -22,16 +22,27 @@ def local(rel, base=SUPPORT, fallback=None):
         raise ValueError(f"Referência inválida: {rel}")
     return path
 
+def task_resources(value):
+    """Tarefa como lista de recursos ou como objeto {"description", "resources", ...}."""
+    if isinstance(value, dict):
+        value = value.get("resources", [])
+    if not isinstance(value, list):
+        raise ValueError("Tarefa com formato inválido no catálogo")
+    return value
+
+
 def merged_catalog():
     """state/contexts.json mais os catálogos por perfil em state/catalog/*.json."""
-    catalog = json.loads(local("state/contexts.json").read_text())
+    base = json.loads(local("state/contexts.json").read_text(encoding="utf-8"))
+    catalog = {**base, "resources": dict(base.get("resources", {})),
+               "tasks": {key: task_resources(value) for key, value in base.get("tasks", {}).items()}}
     folder = local("state/contexts.json").parent / "catalog"
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         extra = json.loads(path.read_text(encoding="utf-8"))
         for key, value in extra.get("resources", {}).items():
             catalog["resources"].setdefault(key, value)
         for key, value in extra.get("tasks", {}).items():
-            catalog["tasks"].setdefault(key, value if isinstance(value, list) else value.get("resources", []))
+            catalog["tasks"].setdefault(key, task_resources(value))
     return catalog
 
 

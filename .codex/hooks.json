@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex SessionStart",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex SessionStart; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 30
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex UserPromptSubmit",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex UserPromptSubmit; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 20
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex PreCompact",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PreCompact; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 60
           }
         ]
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex PostCompact",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PostCompact; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex Stop",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex Stop; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 60
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex SubagentStop",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex SubagentStop; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 30
           }
         ]
@@ -72,7 +72,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook codex PostToolUse",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PostToolUse; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
             "timeout": 20
           }
         ]

@@ -17,8 +17,10 @@ por faixa e por sessão).
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 import traceback
@@ -100,7 +102,9 @@ def pointers(prompt, limit=None):
     if len(keywords(prompt or "")) < 3:
         return None
     limit = limit or int(config()["hook_pointer_count"])
-    found = Index().search(prompt[:600], k=limit * 3, mode="bm25")
+    index = Index()
+    found = index.search(prompt[:600], k=limit * 3, mode="bm25")
+    background_vectors(index)
     hits = [r for r in found["results"] if r["coverage"] >= 0.5 and r["layer"] != "code"][:limit]
     if not hits:
         return None
@@ -108,6 +112,29 @@ def pointers(prompt, limit=None):
     for hit in hits:
         lines.append(f"- {hit['ref']} · {hit['heading']}")
     return "\n".join(lines)
+
+
+def background_vectors(index):
+    """O hook indexa só com BM25 para ser rápido; os vetores dos trechos novos saem em segundo plano.
+
+    Sem isso, `setup --check` acusaria índice sem vetores a cada arquivo novo até o próximo
+    `index` manual. Um trava por worktree evita duas indexações ao mesmo tempo.
+    """
+    from . import embed
+    if not embed.status()["available"]:
+        return False
+    stats = index.stats()
+    if not stats["chunks"] or stats["vectors"] >= stats["chunks"]:
+        return False
+    lock = data_dir() / "index-background.lock"
+    if lock.exists() and time.time() - lock.stat().st_mtime < 600:
+        return False
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    engine = Path(__file__).resolve().parents[1] / "rogp_context.py"
+    subprocess.Popen(["sh", "-c", '"$0" "$1" index >/dev/null 2>&1; rm -f "$2"', sys.executable, str(engine), str(lock)],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return True
 
 
 def compaction_block():

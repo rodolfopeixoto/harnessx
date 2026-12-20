@@ -11,21 +11,13 @@ candidato no inbox da consolidação (`dream`), revisado antes de ir ao canônic
 from __future__ import annotations
 
 import json
-import re
 
 from .evidence import head, now_iso, session_ids
 from .paths import data_dir
+from .privacy import SECRET, redact  # noqa: F401 — nomes públicos deste módulo
 
 LAYERS = ("episodic", "semantic", "procedural", "code")
 KINDS = ("lesson", "fact", "decision", "preference", "glossary", "procedure", "hub", "note")
-SECRET = re.compile(
-    r"(sk-[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9\-]{10,}|"
-    r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}|"
-    r"(?i:(password|senha|token|secret|api[_-]?key)\s*[:=]\s*\S+)|[\w.+-]+@[\w-]+\.[\w.-]+)")
-
-
-def redact(text: str) -> str:
-    return SECRET.sub("[removido]", text or "")
 
 
 def _folder():

@@ -4,7 +4,7 @@ tool_output_token_limit = 12000
 # >>> rogp-context (gerenciado pelo kit; edite fora deste bloco) >>>
 [mcp_servers.rogp-context]
 command = "sh"
-args = ["-c", "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" mcp"]
+args = ["-c", "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" mcp; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0"]
 startup_timeout_sec = 30
 tool_timeout_sec = 180
 # <<< rogp-context <<<

@@ -94,26 +94,47 @@ def claim_text(claim):
     return "\n".join(parts)
 
 
+# Versão do formato do índice do hub; mudar força a reindexação nos consumidores.
+INDEX_FORMAT = "2"
+
+
+def retired(claim, superseded=()):
+    """Claim fora de vigor: aposentado, marcado como substituído ou citado em `supersedes` de outro."""
+    return (claim.get("editorial_status") == "retired" or claim.get("verification") == "superseded"
+            or claim.get("id") in superseded)
+
+
 def corpus(hub, entity_id):
-    """Trechos citáveis do perfil atual: claims dos módulos, README e sessão corrente."""
+    """Trechos citáveis do perfil atual: claims dos módulos, README e sessão corrente.
+
+    Claims aposentados ou substituídos vão para `hub:<id>/retired/<módulo>`: a busca os
+    omite por padrão e, pedidos com `--include-retired`, eles perdem peso no ranking.
+    """
     info = _inspect(hub, entity_id)
     revision = info["revision"]
     base = hub / "profiles" / info.get("module_paths_relative_to", entity_id)
     files = {}
+    modules = {}
     for module, relative in sorted(info.get("available_module_paths", {}).items()):
-        path = base / relative
         try:
-            claims = json.loads(path.read_text(encoding="utf-8"))
+            claims = json.loads((base / relative).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        chunks = []
-        for n, claim in enumerate(claims if isinstance(claims, list) else [], 1):
-            if not isinstance(claim, dict):
-                continue
-            chunk = Chunk(n, n, f"hub {entity_id} r{revision} › {module} › {claim.get('key', '')}", claim_text(claim))
+        modules[module] = [c for c in (claims if isinstance(claims, list) else []) if isinstance(c, dict)]
+    superseded = {old for claims in modules.values() for claim in claims if not retired(claim)
+                  for old in (claim.get("supersedes") or []) if isinstance(old, str)}
+    for module, claims in modules.items():
+        current, old = [], []
+        for n, claim in enumerate(claims, 1):
+            inactive = retired(claim, superseded)
+            label = " (fora de vigor)" if inactive else ""
+            chunk = Chunk(n, n, f"hub {entity_id} r{revision} › {module} › {claim.get('key', '')}{label}",
+                          claim_text(claim))
             chunk.ref = f"hub:{entity_id}@r{revision}#{claim.get('id', n)}"
-            chunks.append(chunk)
-        files[f"hub:{entity_id}/{module}"] = chunks
+            (old if inactive else current).append(chunk)
+        files[f"hub:{entity_id}/{module}"] = current
+        if old:
+            files[f"hub:{entity_id}/retired/{module}"] = old
     readme = base / "README.md"
     if readme.is_file():
         from .chunking import markdown
@@ -166,7 +187,7 @@ def refresh(index):
         return {"status": found.get("status") or "projeto sem entidade vinculada", "reason": found.get("reason")}
     head = git("rev-parse", "HEAD", cwd=hub).stdout.strip()
     dirty = git("status", "--porcelain", "--", *("profiles/" + e for e in entities), cwd=hub).stdout
-    key = f"{hub}|{','.join(entities)}|{head}|{hashlib.sha256(dirty.encode()).hexdigest()[:12]}"
+    key = f"v{INDEX_FORMAT}|{hub}|{','.join(entities)}|{head}|{hashlib.sha256(dirty.encode()).hexdigest()[:12]}"
     if stored == key:
         return {"status": "atual", "entities": entities}
     files, revisions, errors = {}, {}, []

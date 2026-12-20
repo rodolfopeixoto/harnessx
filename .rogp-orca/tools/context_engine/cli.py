@@ -28,6 +28,8 @@ def build_parser():
     s.add_argument("--source", choices=["project", "hub", "local"])
     s.add_argument("--mode", choices=["hybrid", "bm25", "vector"], default="hybrid")
     s.add_argument("--entity", help="inclui uma entidade do hub (projeto multi_entity)")
+    s.add_argument("--include-retired", action="store_true",
+                   help="inclui claims do hub aposentados ou substituídos, com peso menor")
     s.add_argument("--json", action="store_true")
 
     i = sub.add_parser("index", help="atualiza (ou reconstrói) o índice derivado")
@@ -132,7 +134,8 @@ def dispatch(args):
             from . import hub
             hub.request(index, args.entity)
         found = index.search(args.query, k=args.k, layers=[args.layer] if args.layer else None,
-                             sources=[args.source] if args.source else None, mode=args.mode)
+                             sources=[args.source] if args.source else None, mode=args.mode,
+                             include_retired=args.include_retired)
         _print(found if args.json else store.format_results(found), args.json)
         return 0
     if command == "index":

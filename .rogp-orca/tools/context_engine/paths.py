@@ -23,7 +23,7 @@ DEFAULTS = {
         "**/node_modules/**", "**/vendor/**", "**/dist/**", "**/build/**", "**/.venv/**",
         "**/__pycache__/**", "**/*.min.js", "**/*.min.css", "**/*.map",
         "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/*.lock",
-        "**/context_engine/**", "**/.consumer-kit.json",
+        "**/context_engine/**", "**/.consumer-kit.json", "**/.rogp-orca/.cache/**",
     ],
     "max_file_bytes": 262144,
     "chunk_chars": 1600,
@@ -64,6 +64,20 @@ def data_dir() -> Path:
     if not override and path.is_relative_to(SUPPORT) and not (path / ".gitignore").exists():
         (path / ".gitignore").write_text("*\n", encoding="utf-8")
     return path
+
+
+# Pastas que nunca são do trabalho quando não há Git para listar os arquivos.
+PRUNE = {".git", "node_modules", ".venv", "__pycache__"}
+
+
+def walk_files():
+    """Sem Git: arquivos do projeto, sem .git, dependências e o cache do motor (checkpoints automáticos)."""
+    skip = {data_dir().resolve(), (SUPPORT / ".cache").resolve()}
+    for folder, dirs, names in os.walk(ROOT):
+        here = Path(folder)
+        dirs[:] = sorted(d for d in dirs if d not in PRUNE and (here / d).resolve() not in skip)
+        for name in sorted(names):
+            yield (here / name).relative_to(ROOT).as_posix()
 
 
 def cache_home() -> Path:

@@ -14,7 +14,9 @@ import subprocess
 import time
 
 from . import catalog, clients, embed
-from .paths import ROOT, data_dir, git, is_git, tools_rel
+from .paths import ROOT, SUPPORT, data_dir, git, is_git, rel, tools_rel
+
+MANIFEST = ".consumer-kit.json"
 
 GIT_HOOKS = ("post-merge", "post-checkout", "post-rewrite")
 HOOK_START = "# >>> rogp-context >>>"
@@ -69,6 +71,34 @@ def git_hooks(check=False):
     return pending, notes
 
 
+def kit_manifest():
+    """Pendências do manifesto <suporte>/.consumer-kit.json: ausente, inválido ou divergente.
+
+    O manifesto lista as cópias intactas do kit (caminho relativo ao suporte → sha256);
+    portões do projeto o leem para saber quais arquivos ainda são do kit.
+    """
+    import hashlib
+    path = SUPPORT / MANIFEST
+    hint = "rode setup_project.py (versionado) ou catalog/install_consumer.py (local) para regravá-lo"
+    if not path.is_file():
+        return [f"Manifesto do kit ausente: {rel(path)}; {hint}"]
+    try:
+        listed = json.loads(path.read_text(encoding="utf-8"))["files"]
+        if not isinstance(listed, dict):
+            raise TypeError
+    except (ValueError, KeyError, TypeError):
+        return [f"Manifesto do kit inválido: {rel(path)}; {hint}"]
+    changed = []
+    for name, digest in sorted(listed.items()):
+        target = SUPPORT / name
+        if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+            changed.append(name)
+    if changed:
+        shown = ", ".join(changed[:8]) + (f" e mais {len(changed) - 8}" if len(changed) > 8 else "")
+        return [f"Manifesto do kit diverge da instalação ({shown}); {hint}"]
+    return []
+
+
 def _runtime_ok():
     """O venv atual codifica de verdade? (pega venv quebrado ou com versões trocadas)."""
     try:
@@ -118,6 +148,8 @@ def run(check=False, embeddings="auto", register=True, hooks=True, index=True, l
         else:
             report["pending"].append("Embeddings não instalados: " + result["reason"]
                                      + " (use --embeddings off para seguir só com BM25)")
+    if check:
+        report["pending"] += kit_manifest()
     checked = catalog.check()
     report["pending"] += [f"Catálogo: {p}" for p in checked["problems"]]
     report["warnings"] += [f"Catálogo: {w}" for w in checked["warnings"]]

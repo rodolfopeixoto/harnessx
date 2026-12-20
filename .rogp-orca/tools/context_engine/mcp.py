@@ -25,7 +25,9 @@ TOOLS = [
      "inputSchema": _schema({"query": {"type": "string"}, "k": {"type": "integer", "default": 8},
                              "layer": {"type": "string", "enum": ["episodic", "semantic", "procedural", "code"]},
                              "source": {"type": "string", "enum": ["project", "hub", "local"]},
-                             "entity": {"type": "string", "description": "entidade do hub a incluir (projetos multi_entity)"}},
+                             "entity": {"type": "string", "description": "entidade do hub a incluir (projetos multi_entity)"},
+                             "include_retired": {"type": "boolean", "default": False,
+                                                 "description": "inclui claims do hub aposentados ou substituídos, com peso menor"}},
                             ["query"])},
     {"name": "list_tasks", "description": "Tarefas do catálogo do projeto (base + perfis), com descrição.",
      "inputSchema": _schema({})},
@@ -77,7 +79,8 @@ def call(name, args):
             hub.request(index, args["entity"])
         found = index.search(args["query"], k=int(args.get("k", 8)),
                              layers=[args["layer"]] if args.get("layer") else None,
-                             sources=[args["source"]] if args.get("source") else None)
+                             sources=[args["source"]] if args.get("source") else None,
+                             include_retired=bool(args.get("include_retired")))
         return store.format_results(found, max_chars=1200)
     if name == "list_tasks":
         from . import catalog

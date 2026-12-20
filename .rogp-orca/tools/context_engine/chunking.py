@@ -202,6 +202,8 @@ def classify(path: str):
     if p.startswith("hub:"):
         if "/sessions/" in p:
             return "episodic", "hub-session"
+        if "/retired/" in p:
+            return "semantic", "hub-retired"
         return "semantic", "hub"
     if p.startswith("local:"):
         return "episodic", "note" if "notes" in p else "auto-checkpoint"

@@ -5,7 +5,7 @@ recorrentes. Só lê arquivos locais que os próprios clientes já gravam.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 from pathlib import Path
 import sqlite3

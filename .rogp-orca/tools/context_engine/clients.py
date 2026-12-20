@@ -49,25 +49,87 @@ def tracked(name):
     return is_git() and git("ls-files", "--error-unmatch", "--", name).returncode == 0
 
 
+def _exclude_file():
+    return Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude").stdout.strip())
+
+
+LOCAL_HEADER = "# rogp-context (escopo local)"
+
+
+def unexclude(names):
+    """Escopo project: tira de .git/info/exclude as entradas que o escopo local gravou.
+
+    Um consumidor convertido de local para versionado não pode ter os arquivos dos clientes
+    escondidos do `git add`. Só saem as linhas exatas `/<arquivo>` deste kit; o cabeçalho
+    some quando o bloco fica vazio.
+    """
+    if not is_git() or not names:
+        return []
+    path = _exclude_file()
+    if not path.is_file():
+        return []
+    drop = {f"/{n}" for n in names}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if line.strip() not in drop]
+    removed = [line.strip()[1:] for line in lines if line.strip() in drop]
+    if not removed:
+        return []
+    cleaned = []
+    for index, line in enumerate(kept):
+        following = kept[index + 1] if index + 1 < len(kept) else ""
+        if line == LOCAL_HEADER and (not following.strip() or following.startswith("#")):
+            continue
+        cleaned.append(line)
+    path.write_text("\n".join(cleaned) + ("\n" if cleaned else ""), encoding="utf-8")
+    return removed
+
+
+def hidden(names):
+    """Arquivos que .git/info/exclude esconde do `git add`: {caminho: padrão}."""
+    if not is_git() or not names:
+        return {}
+    import subprocess
+    result = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "--no-index", "-v", "-z", "--stdin"],
+                            input="".join(f"{name}\0" for name in names), capture_output=True, text=True)
+    fields = result.stdout.split("\0")
+    source = _exclude_file()
+    found = {}
+    for start in range(0, len(fields) - 3, 4):
+        origin, _line, pattern, name = fields[start:start + 4]
+        if origin and (ROOT / origin).resolve() == source.resolve():
+            found[name] = pattern
+    return found
+
+
 def exclude_locally(names):
     """Acrescenta caminhos a .git/info/exclude (não versionado)."""
     if not is_git() or not names:
         return
-    path = Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude").stdout.strip())
+    path = _exclude_file()
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
     missing = [f"/{n}" for n in names if f"/{n}" not in current.splitlines()]
     if missing:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as stream:
             stream.write(("" if current.endswith("\n") or not current else "\n")
-                         + "# rogp-context (escopo local)\n" + "\n".join(missing) + "\n")
+                         + LOCAL_HEADER + "\n" + "\n".join(missing) + "\n")
 
 
 def launcher(arguments: str) -> str:
-    # Na worktree atual primeiro; PLUGIN_ROOT (Antigravity) e CLAUDE_PROJECT_DIR como reserva.
-    return ('r=$(git rev-parse --show-toplevel 2>/dev/null || git -C "${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}" '
-            'rev-parse --show-toplevel 2>/dev/null) || r=.; '
-            f'exec python3 "$r/{tools_rel()}/rogp_context.py" {arguments}')
+    """Comando sh que acha o motor e o executa; sem motor, avisa em stderr e sai com 0.
+
+    Ordem: a pasta do projeto informada pelo cliente (CLAUDE_PROJECT_DIR no Claude Code,
+    GEMINI_PROJECT_DIR no Gemini CLI, PLUGIN_ROOT no Antigravity) e depois o diretório
+    atual (Codex e servidores MCP), subindo diretórios até achar o motor. Não usa a raiz
+    do Git: um repositório aninhado ou uma pasta sem Git apontariam para o lugar errado,
+    e saída 2 vira erro bloqueante no Claude Code.
+    """
+    engine = f"{tools_rel()}/rogp_context.py"
+    return (f'f="{engine}"; for d in "${{CLAUDE_PROJECT_DIR:-}}" "${{GEMINI_PROJECT_DIR:-}}" "${{PLUGIN_ROOT:-}}" "$PWD"; do '
+            'case "$d" in ""|/*) ;; *) d="$PWD/$d";; esac; '
+            'while [ -n "$d" ]; do [ -f "$d/$f" ] && exec python3 "$d/$f" ' + arguments + '; '
+            '[ "$d" = / ] && break; d=$(dirname "$d"); done; done; '
+            'echo "rogp-context: $f não encontrado a partir de $PWD; hook ignorado" >&2; exit 0')
 
 
 def mcp_entry():
@@ -215,6 +277,9 @@ def check():
             pending.append(f"Ausente: {name}")
         elif path.read_text(encoding="utf-8") != wanted and not (local and tracked(name)):
             pending.append(f"Desatualizado: {name}")
+    if not local:
+        for name, pattern in sorted(hidden(list(plan())).items()):
+            pending.append(f"Oculto do git add por .git/info/exclude ({pattern}): {name}")
     return pending
 
 
@@ -246,6 +311,8 @@ def write():
         changed.append(name)
     if local:
         exclude_locally([n for n in plan() if not tracked(n)])
+    else:
+        unexclude(list(plan()))
     if (ROOT / ".codex/config.toml").is_file():
         try:
             import tomllib

@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 import time
 
-from .paths import ROOT, config, data_dir, git, is_git, rel, state_dir
+from .paths import ROOT, config, data_dir, git, is_git, rel, state_dir, walk_files
 
 TEST = re.compile(r"(\bpytest\b|\bunittest\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?test|\bgo\s+test\b|\bcargo\s+test\b|"
                   r"\bmake\s+(test|check)\b|\brspec\b|\bphpunit\b|\bjest\b|\bvitest\b|\bmvn\s+(test|verify)\b|"
@@ -35,21 +35,83 @@ def _log_path():
     return data_dir() / "evidence.jsonl"
 
 
+# Programas que só leem, escrevem ou mostram texto: citar `pytest` neles não executa nada.
+PASSIVE = {"cat", "echo", "printf", "tee", "git", "grep", "egrep", "fgrep", "rg", "sed", "awk", "head", "tail",
+           "less", "more", "ls", "cp", "mv", "rm", "mkdir", "touch", "true", ":", "export", "cd", "wc", "sort",
+           "diff", "find", "which", "type", "man", "jq", "orca", "gh"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+SEGMENT = re.compile(r"(\|\||&&|[;|&\n()])")
+PIPEFAIL = re.compile(r"pipefail|PIPESTATUS")
+# Sinais de falha na saída de um comando de teste/build cujo código de saída o pipe escondeu.
+FAILURE = re.compile(r"\b[1-9]\d* (failed|failing|errors?)\b|\bFAILED\b|\bFAIL\b|ERR!|ELIFECYCLE|"
+                     r"Command failed|exit(ed with)? code [1-9]|error TS\d+|Traceback \(most recent")
+PREFIX = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+|(?:sudo|env|time|nice|command|exec)\s+|timeout\s+\S+\s+)+")
+
+
+def _strip_heredocs(command: str):
+    """Remove o corpo dos heredocs: o texto que um comando grava não é o que ele executa."""
+    lines, kept, ending = command.split("\n"), [], []
+    for line in lines:
+        if ending:
+            if line.strip() == ending[0]:
+                ending.pop(0)
+            continue
+        kept.append(line)
+        ending += [match.group(2) for match in HEREDOC.finditer(line)]
+    return "\n".join(kept)
+
+
+def _mask_quoted_separators(command: str):
+    """Separadores dentro de aspas pertencem ao argumento, não dividem o comando."""
+    out, quote = [], None
+    for char in command:
+        if quote:
+            if char == quote:
+                quote = None
+            elif char in ";|&()":
+                char = " "
+        elif char in "'\"":
+            quote = char
+        out.append(char)
+    return "".join(out)
+
+
+def analyze_command(command: str):
+    """(tipo, piped): teste ou build só quando um segmento de fato executa a ferramenta;
+    piped quando a saída desse segmento segue por `|`, que devolve o código do último comando."""
+    kinds, piped = set(), False
+    # Redirecionamentos como 2>&1 e &> não separam comandos.
+    unredirected = re.sub(r"\d*[<>]&(\d+|-)?|&>>?", " ", _mask_quoted_separators(_strip_heredocs(command)))
+    parts = SEGMENT.split(unredirected)
+    for position in range(0, len(parts), 2):
+        segment = PREFIX.sub("", parts[position].strip())
+        if not segment or segment.split()[0].rsplit("/", 1)[-1] in PASSIVE:
+            continue
+        kind = "test" if TEST.search(segment) else "build" if BUILD.search(segment) else None
+        if kind:
+            kinds.add(kind)
+            piped = piped or (position + 1 < len(parts) and parts[position + 1] == "|")
+    return ("test" if "test" in kinds else "build" if kinds else None), piped
+
+
 def classify_command(command: str):
-    if TEST.search(command):
-        return "test"
-    if BUILD.search(command):
-        return "build"
-    return None
+    return analyze_command(command)[0]
 
 
 def record_command(command, exit_code, client=None, output_tail=None, session=None):
     """Registra comando de teste/build observado por um hook (outros comandos são ignorados)."""
-    kind = classify_command(command or "")
+    kind, piped = analyze_command(command or "")
     if not kind:
         return None
+    from .privacy import clean
+    command = clean(command)
+    output_tail = clean(output_tail) if output_tail else output_tail
     entry = {"ts": now_iso(), "kind": kind, "command": command.strip()[:400], "exit": exit_code,
              "head": head(), "client": client, "session": session}
+    if piped and not PIPEFAIL.search(command) and not exit_code:
+        # Sem pipefail, o 0 é do último comando do pipe (tail, tee...), não do teste ou build.
+        entry["exit_reported"] = exit_code
+        entry["exit"] = 1 if FAILURE.search(output_tail or "") else None
     if output_tail:
         entry["tail"] = output_tail[-600:]
     with _log_path().open("a", encoding="utf-8") as stream:
@@ -87,9 +149,42 @@ def ignored_specs():
     return specs
 
 
+def folder_fingerprint():
+    """Sem Git: hash do conteúdo dos arquivos do projeto, fora state/*.md, bytecode e o cache do motor."""
+    folder = state_dir()
+    state = rel(folder) + "/" if folder.is_relative_to(ROOT) else None
+    # Reaproveita o hash de arquivo com mesmo tamanho e mtime: os hooks chamam isto a cada turno.
+    memo_path = data_dir() / "folder-digests.json"
+    try:
+        memo = json.loads(memo_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        memo = {}
+    fresh, digest = {}, hashlib.sha256()
+    for name in walk_files():
+        if state and name.startswith(state) and "/" not in name[len(state):] and name.endswith(".md"):
+            continue
+        path = ROOT / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            info = path.stat()
+            known = memo.get(name)
+            if known and known[:2] == [info.st_size, info.st_mtime_ns]:
+                content = known[2]
+            else:
+                content = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
+        fresh[name] = [info.st_size, info.st_mtime_ns, content]
+        digest.update(f"{name}\0{content}\n".encode())
+    if fresh != memo:
+        memo_path.write_text(json.dumps(fresh), encoding="utf-8")
+    return digest.hexdigest()[:16]
+
+
 def worktree_fingerprint():
     if not is_git():
-        return None
+        return folder_fingerprint()
     diff = git("diff", "HEAD", "--binary", "--", ".", *ignored_specs()).stdout
     untracked = git("ls-files", "--others", "--exclude-standard", "--", ".", *ignored_specs()).stdout
     return hashlib.sha256((diff + "\0" + untracked).encode()).hexdigest()[:16]
@@ -97,7 +192,7 @@ def worktree_fingerprint():
 
 def git_state():
     if not is_git():
-        return {"git": False}
+        return {"git": False, "fingerprint": folder_fingerprint()}
     branch = git("branch", "--show-current").stdout.strip() or "(detached)"
     upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
     state = {"git": True, "branch": branch, "head": head(),
@@ -181,8 +276,10 @@ def write_auto(reason, narrative=None, client=None, session=None, transcript=Non
 
 
 def render(record, title=None):
-    narrative = record.get("narrative", {})
-    evidence = record.get("evidence", {})
+    # O checkpoint publicado vai para o Git: sem segredos e sem caminhos da máquina.
+    from .privacy import clean
+    narrative = clean(record.get("narrative", {}))
+    evidence = clean(record.get("evidence", {}))
     lines = [f"# {title or record['id']}", ""]
     meter = evidence.get("meter") or {}
     usage = f"{meter.get('tokens')} tokens · {meter.get('action')} ({meter.get('client')})" if meter.get("tokens") is not None else "medição indisponível"
@@ -207,7 +304,10 @@ def render(record, title=None):
 
 def _last_proof(evidence):
     for entry in reversed(evidence.get("commands") or []):
-        status = "passou" if entry.get("exit") == 0 else f"falhou (código {entry.get('exit')})"
+        if entry.get("exit") is None:
+            status = "terminou com código de saída desconhecido (pipe sem pipefail)"
+        else:
+            status = "passou" if entry.get("exit") == 0 else f"falhou (código {entry.get('exit')})"
         return f"`{entry['command']}` {status} em {entry['ts']} no commit {str(entry.get('head'))[:10]}"
     return None
 
@@ -241,13 +341,55 @@ def parse_checkpoint(path: Path):
     return {"path": path, "text": text, "fields": fields, "evidence": evidence}
 
 
+def _utc(stamp):
+    try:
+        moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def recorded_at(path: Path):
+    """Data do checkpoint pelo conteúdo: evidência registrada, depois o commit que o versionou.
+
+    O mtime só entra quando não há nenhuma das duas: num clone novo todos os arquivos têm
+    o mesmo mtime arbitrário, e a ordem por ele não diz qual checkpoint é o ativo.
+    """
+    stamp = _utc((parse_checkpoint(path)["evidence"] or {}).get("created_at"))
+    if not stamp and is_git():
+        stamp = _utc(git("log", "-1", "--format=%cI", "--", str(path)).stdout.strip())
+    return stamp or datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _order(path: Path):
+    # Empate: o publicado vence o automático gravado no mesmo instante; depois, o nome.
+    return recorded_at(path), path.parent == state_dir(), path.name
+
+
 def candidates():
     found = []
     folder = state_dir()
     if folder.is_dir():
         found += [p for p in folder.glob("*.md") if not SKIP_STATE.search(p.name)]
     found += list(auto_dir().glob("auto-*.md"))
-    return sorted(found, key=lambda p: p.stat().st_mtime)
+    return sorted(found, key=_order)
+
+
+def state_pointer():
+    """Checkpoint publicado que o STATE.md declara ativo (primeiro link para state/<id>.md existente)."""
+    folder = state_dir()
+    if not folder.is_dir():
+        return None
+    entry = folder.parent / "STATE.md"
+    if not entry.is_file():
+        return None
+    for name in re.findall(r"state/([A-Za-z0-9][A-Za-z0-9_-]*)\.md", entry.read_text(encoding="utf-8", errors="replace")):
+        path = folder / f"{name}.md"
+        if path.is_file() and not SKIP_STATE.search(path.name):
+            return path
+    return None
 
 
 def resolve(reference=None):
@@ -260,6 +402,12 @@ def resolve(reference=None):
     found = candidates()
     if not found:
         raise ValueError("Nenhum checkpoint em state/ nem automático. Rode `rogp_context.py checkpoint`.")
+    pointed = state_pointer()
+    if pointed:
+        # O ponteiro escolhe entre os publicados; um automático posterior a ele continua
+        # sendo o estado vivo deste worktree.
+        later = [p for p in found if p.parent != state_dir() and _order(p) > _order(pointed)]
+        return later[-1] if later else pointed
     return found[-1]
 
 
@@ -281,7 +429,17 @@ def freshness(path: Path):
     current = head()
     report.update(checkpoint_commit=commit, head=current, created_at=created,
                   age_hours=round(age, 1) if age is not None else None)
-    if not is_git() or not current:
+    if not is_git():
+        # Sem Git: frescor pela impressão digital do conteúdo e pela idade, com os mesmos status.
+        recorded = evidence.get("fingerprint")
+        if not recorded:
+            report.update(status="sem_evidencia", detail="pasta sem Git e checkpoint sem impressão digital dos arquivos")
+        elif recorded == folder_fingerprint():
+            report["status"] = "fresco"
+        else:
+            report.update(status="atualizavel", detail="arquivos do projeto mudaram depois do checkpoint (pasta sem Git)")
+        return _age(report, age)
+    if not current:
         report["status"] = "sem_git"
         return report
     if not commit:
@@ -290,19 +448,29 @@ def freshness(path: Path):
     if git("cat-file", "-e", f"{commit}^{{commit}}").returncode:
         report.update(status="estranho", detail="o commit do checkpoint não existe neste repositório")
         return report
-    if commit == current:
+    descends = commit != current and git("merge-base", "--is-ancestor", commit, current).returncode == 0
+    # Commits que só versionam checkpoints publicados (state/*.md) não mudam o trabalho:
+    # o checkpoint continua valendo como se o HEAD fosse o commit registrado.
+    work_changed = git("diff", "--name-only", commit, current, "--", ".", *ignored_specs()).stdout.splitlines() if descends else []
+    if commit == current or (descends and not work_changed):
         same = evidence.get("fingerprint") in (None, worktree_fingerprint()) if checkpoint["evidence"] else True
         report["status"] = "fresco" if same else "atualizavel"
+        if commit != current:
+            report["state_only_commits"] = len(git("rev-list", f"{commit}..{current}").stdout.split())
         if not same:
             report["changed_after"] = [line[3:] for line in git("status", "--porcelain=v1", "--", ".", *ignored_specs()).stdout.splitlines()][:30]
             report["detail"] = "alterações locais diferentes das registradas"
-    elif git("merge-base", "--is-ancestor", commit, current).returncode == 0:
+    elif descends:
         report["status"] = "atualizavel"
         report["commits_after"] = git("log", "--format=%h %s", f"{commit}..{current}").stdout.splitlines()[:20]
-        report["changed_after"] = git("diff", "--name-only", commit, current).stdout.splitlines()[:40]
+        report["changed_after"] = work_changed[:40]
         report["detail"] = f"{len(report['commits_after'])} commit(s) depois do checkpoint"
     else:
         report.update(status="divergente", detail="o HEAD atual não descende do commit do checkpoint (rebase, outra branch ou reset)")
+    return _age(report, age)
+
+
+def _age(report, age):
     limit = float(config()["stale_hours"])
     if age is not None and age > limit and report["status"] != "fresco":
         report["status"] = "velho"

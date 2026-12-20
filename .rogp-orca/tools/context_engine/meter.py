@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .paths import ROOT, config
+from .paths import ROOT, config, data_dir
 
 GEMINI_WINDOW = 1_048_576
 
@@ -60,6 +60,32 @@ def _window_override(client, model):
     return None
 
 
+def resolve_window(client, model, observed, session_key=None):
+    """Fonte única da janela de contexto, usada pelo meter da CLI, pelos hooks e pelo checkpoint.
+
+    Ordem: ROGP_CONTEXT_WINDOW; `windows` do context.json por modelo ou cliente; a maior
+    janela já vista nesta sessão (registrada por worktree) ou a observada agora. Assim a
+    janela de uma sessão não volta de 1 milhão para 200 mil entre uma medição e outra.
+    """
+    override = _window_override(client, model)
+    if override:
+        return override
+    if not session_key:
+        return observed
+    memo_path = data_dir() / "windows.json"
+    try:
+        memo = json.loads(memo_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        memo = {}
+    key = f"{client}:{session_key}"
+    best = max([w for w in (observed, memo.get(key)) if isinstance(w, int)], default=None)
+    if best and memo.get(key) != best:
+        memo[key] = best
+        memo = dict(list(memo.items())[-200:])
+        memo_path.write_text(json.dumps(memo, indent=1) + "\n", encoding="utf-8")
+    return best
+
+
 # ------------------------------------------------------------------ Claude Code
 def claude_home():
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -89,12 +115,12 @@ def claude_usage(path: Path):
             last = usage
             model = message.get("model") or model
     if last is None:
-        return {"tokens": None, "model": model, "compacted": compacted}
+        return {"tokens": None, "window": resolve_window("claude", model, None, path.stem), "model": model,
+                "compacted": compacted}
     tokens = sum(int(last.get(k) or 0) for k in (
         "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
-    window = _window_override("claude", model)
-    if window is None:
-        window = 1_000_000 if (model and "[1m]" in model) or tokens > 200_000 else 200_000
+    observed = 1_000_000 if (model and "[1m]" in model) or tokens > 200_000 else 200_000
+    window = resolve_window("claude", model, observed, path.stem)
     return {"tokens": tokens, "window": window, "model": model, "compacted": compacted}
 
 
@@ -130,8 +156,7 @@ def codex_usage(path: Path):
                 usage = last["total_tokens"]
             if isinstance(info.get("model_context_window"), int):
                 window = info["model_context_window"]
-    window = _window_override("codex", model) or window
-    return {"tokens": usage, "window": window, "model": model}
+    return {"tokens": usage, "window": resolve_window("codex", model, window, path.stem), "model": model}
 
 
 def codex_find(cwd: Path, session=None):
@@ -177,9 +202,9 @@ def gemini_usage(path: Path):
             last = message["tokens"]
             model = message.get("model") or model
     if not last:
-        return {"tokens": None, "window": _window_override("gemini", model) or GEMINI_WINDOW, "model": model}
+        return {"tokens": None, "window": resolve_window("gemini", model, GEMINI_WINDOW, path.stem), "model": model}
     tokens = int(last.get("input") or 0) + int(last.get("output") or 0)
-    return {"tokens": tokens, "window": _window_override("gemini", model) or GEMINI_WINDOW, "model": model}
+    return {"tokens": tokens, "window": resolve_window("gemini", model, GEMINI_WINDOW, path.stem), "model": model}
 
 
 def gemini_find(cwd: Path, session=None):
@@ -212,9 +237,9 @@ def antigravity_usage(path: Path):
             last = step
             model = step.get("model") or model
     if not last:
-        return {"tokens": None, "window": _window_override("antigravity", model) or GEMINI_WINDOW, "model": model}
+        return {"tokens": None, "window": resolve_window("antigravity", model, GEMINI_WINDOW, path.stem), "model": model}
     tokens = int(last.get("input_tokens") or 0) + int(last.get("output_tokens") or 0)
-    return {"tokens": tokens, "window": _window_override("antigravity", model) or GEMINI_WINDOW, "model": model}
+    return {"tokens": tokens, "window": resolve_window("antigravity", model, GEMINI_WINDOW, path.stem), "model": model}
 
 
 def antigravity_find(cwd: Path, session=None):

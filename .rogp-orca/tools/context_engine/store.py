@@ -17,7 +17,7 @@ import sqlite3
 import time
 
 from . import chunking, embed
-from .paths import ROOT, config, data_dir, git, is_git
+from .paths import ROOT, config, data_dir, git, is_git, walk_files
 
 SCHEMA = 3
 RRF_K = 60  # Cormack, Clarke e Büttcher (2009): k = 60
@@ -64,6 +64,8 @@ PER_FILE = 2
 NL_PRIOR = {"code": 0.75, "catalog": 0.6, "decision": 1.15, "glossary": 1.15}
 DATA_EXT = {".json", ".yaml", ".yml", ".toml"}
 DATA_PRIOR = 0.8
+# Claims do hub fora de vigor (aposentados ou substituídos), quando pedidos: abaixo dos vigentes.
+RETIRED_PRIOR = 0.25
 
 
 class Index:
@@ -117,8 +119,7 @@ class Index:
             listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
             names = [n for n in listed.split("\0") if n]
         else:
-            names = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file()
-                     and ".git" not in p.parts]
+            names = list(walk_files())
         extensions = set(self.cfg["include_ext"])
         excludes = self.cfg["exclude_globs"]
         out = []
@@ -294,7 +295,8 @@ class Index:
         order = np.argsort(-scores)[:limit]
         return [rows[i][0] for i in order]
 
-    def search(self, query, k=8, layers=None, sources=None, kinds=None, mode="hybrid", refresh=True):
+    def search(self, query, k=8, layers=None, sources=None, kinds=None, mode="hybrid", refresh=True,
+               include_retired=False):
         if refresh:
             self.refresh(embed_vectors=mode != "bm25")
         lists, warnings = [], []
@@ -317,6 +319,14 @@ class Index:
                     f"SELECT id, layer, kind, path FROM chunks WHERE id IN ({marks})", list(scores)):
                 scores[chunk_id] *= NL_PRIOR.get(kind, NL_PRIOR.get(layer, 1.0)) * (
                     DATA_PRIOR if kind != "hub" and Path(path).suffix in DATA_EXT else 1.0)
+        if scores:
+            marks = ",".join("?" * len(scores))
+            for (chunk_id,) in self.db.execute(
+                    f"SELECT id FROM chunks WHERE kind='hub-retired' AND id IN ({marks})", list(scores)):
+                if include_retired:
+                    scores[chunk_id] *= RETIRED_PRIOR
+                else:
+                    del scores[chunk_id]
         ordered = sorted(scores, key=scores.get, reverse=True)
         per_file = {}
         words = keywords(query)
