@@ -1,0 +1,10 @@
+# >>> rogp-context:top >>>
+tool_output_token_limit = 12000
+# <<< rogp-context:top <<<
+# >>> rogp-context (gerenciado pelo kit; edite fora deste bloco) >>>
+[mcp_servers.rogp-context]
+command = "sh"
+args = ["-c", "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+# <<< rogp-context <<<

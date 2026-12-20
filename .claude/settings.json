@@ -1,0 +1,97 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude SessionStart",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude UserPromptSubmit",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude PreCompact",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude PostCompact",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude Stop",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude SubagentStop",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude PostToolUse",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" hook claude PostToolUseFailure",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "rogp-context"
+  ]
+}

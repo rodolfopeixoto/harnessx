@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "rogp-context": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "r=$(git rev-parse --show-toplevel 2>/dev/null || git -C \"${PLUGIN_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel 2>/dev/null) || r=.; exec python3 \"$r/.rogp-orca/tools/rogp_context.py\" mcp"
+      ]
+    }
+  }
+}

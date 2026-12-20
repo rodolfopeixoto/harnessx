@@ -1,6 +1,6 @@
 # HarnessX
 
-Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. If this checkout has a local `STATE.md`, use it to identify work already in progress on this host.
+Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. Contributors using AI agents: open workstreams and their latest evidence live in [.rogp-orca/STATE.md](.rogp-orca/STATE.md).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/go-1.21%2B-00ADD8.svg)](https://go.dev)
