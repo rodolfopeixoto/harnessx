@@ -13,6 +13,7 @@
     "decisions/CONTEXT-008-setup-automatico.md": "416a5933370d06d46fd355f1a08cc6e8deef24dbcdbeeb5dbfc0a961a3a1ce76",
     "knowledge/DISCUSS_GLOSSARY.md": "1bc521d1c2d4261828fd6a5b64306c39e255d2c8b4654694e56c66f10d0fb146",
     "knowledge/LESSON_TEMPLATE.md": "244156c305fc6ab0e4edadd44b6f6e2964181266a2584d115ddb601ef7b54303",
+    "procedures/CONTEXT_ENGINE.md": "4e7f86d0faeec0e913dffc5d061cda0a0d3da5efadce5121a17f5b58cbaa2639",
     "procedures/IMPACT_REVIEW.md": "4b246d6c6c135cad2490470224f92a51380bb8aa63fe779841c86ac576ec5e37",
     "procedures/INTERVIEW.md": "b7fb4311b037f5966ee29c7f3d06032ea2b06d9cfd25059cb04c1c11674be92a",
     "procedures/SESSION_BRIEF.md": "d7c8b1b98c71dc37d010925cb2c2b146a0bb4bb5b359733a62d5b5da91c86bb9",
@@ -50,5 +51,5 @@
   "profiles": [
     "software"
   ],
-  "revision": "37c897364f82440d8d410f93c3cd011af96dad4c"
+  "revision": "6d9c608cb1965336079738be72a4f30732fe4d8c"
 }
