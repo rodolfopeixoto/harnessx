@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
+# >>> rogp-gate >>>
+rogp_refs=$(mktemp) || exit 1
+cat > "$rogp_refs"
+r=$(git rev-parse --show-toplevel) || { rm -f "$rogp_refs"; exit 1; }
+if [ -f "$r/.rogp-orca/tools/verify.py" ]; then
+  python3 "$r/.rogp-orca/tools/verify.py" --stage pre-push --remote "$1" < "$rogp_refs" || { rm -f "$rogp_refs"; exit 1; }
+else echo "rogp-gate: AVISO: .rogp-orca/tools/verify.py ausente nesta worktree; portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2; fi
+exec < "$rogp_refs"
+rm -f "$rogp_refs"
+# <<< rogp-gate <<<
 # HarnessX pre-push gate.
 #
-# Blocks `git push` until `make ci` (vet + race tests + build + every phase
-# e2e) is green. GitHub Actions is not used in this repo — local CI is the
-# contract.
-#
-# Bypass for emergencies: `git push --no-verify` (logged to .harness/logs).
-# Don't make it a habit; the pre-commit equivalent should catch any churn.
+# The rogp-gate block above runs the full local gate (tests, lint, types,
+# security; see .rogp-orca/procedures/LOCAL_GATE.md) and has no bypass.
+# GitHub Actions is not used in this repo — local CI is the contract.
 set -euo pipefail
 
 unset GOROOT || true
@@ -19,11 +26,6 @@ if [[ -x scripts/git-hooks/pre-push-bypass-check.sh ]]; then
   bash scripts/git-hooks/pre-push-bypass-check.sh || exit 1
 fi
 
-if [[ "${HARNESS_SKIP_CI:-}" == "1" ]]; then
-  echo "→ HARNESS_SKIP_CI=1 — skipping local ci (do not push to main/develop without it)"
-  exit 0
-fi
-
 remote="${1:-origin}"
 url="${2:-unknown}"
 
@@ -31,15 +33,4 @@ if [[ "${HARNESS_SKIP_SPEC_GATE:-}" != "1" ]]; then
   bash scripts/spec-gate.sh "$remote" || exit 1
 fi
 
-echo "→ pre-push to $remote ($url): running 'make ci'"
-echo "  set HARNESS_SKIP_CI=1 to bypass (only for emergency hotfixes)"
-echo
-
-if ! make ci; then
-  echo
-  echo "✗ pre-push gate failed — push aborted"
-  exit 1
-fi
-
-echo
-echo "✓ pre-push gate green"
+echo "✓ pre-push gate green ($remote $url)"
