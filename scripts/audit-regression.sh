@@ -85,7 +85,7 @@ check_bug9() {
   # legitimately fails — that is the user's local config, not a HarnessX
   # bug. Strip GOROOT before probing so we test the binary, not the env.
   local out
-  out=$(GOROOT= "$HARNESS" doctor 2>&1 || true)
+  out=$(GOROOT="" "$HARNESS" doctor 2>&1 || true)
   if echo "$out" | grep -qE 'Go +.*version probe failed'; then
     record BUG-9 fail "doctor: go version probe failed"
   else

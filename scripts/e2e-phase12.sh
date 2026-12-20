@@ -13,7 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 PROJ="$WORK/app"
 mkdir -p "$PROJ"
 (cd "$PROJ" && git init -q)
-cp -r templates "$PROJ/"
+cp -R templates "$PROJ/"
 cd "$PROJ"
 "$BIN" init > /dev/null
 

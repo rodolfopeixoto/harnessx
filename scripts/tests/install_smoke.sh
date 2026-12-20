@@ -26,7 +26,7 @@ fi
 version="$("$bin" version)"
 echo "→ installed: $version"
 
-if ! echo "$version" | grep -q '^harness v0\.[0-9]\+\.[0-9]\+'; then
+if ! grep -q '^harness v0\.[0-9]\+\.[0-9]\+' <<<"$version"; then
   echo "✗ unexpected version string: $version"
   exit 1
 fi

@@ -114,22 +114,22 @@ echo
 echo "═════ Phase 8: dashboard up + API smoke ═════"
 "$BIN" dashboard --addr "$ADDR" > /tmp/hx10-dash.log 2>&1 &
 DASH_PID=$!
-for i in $(seq 1 40); do
+for _ in $(seq 1 40); do
   sleep 0.25
   if curl -sf "http://${ADDR}/api/health" >/dev/null; then break; fi
 done
-curl -sf "http://${ADDR}/api/health" | grep -q '"ok":true'
-curl -sf "http://${ADDR}/api/sessions" | grep -q '"Mode"'
+grep -q '"ok":true' <<<"$(curl -sf "http://${ADDR}/api/health")"
+grep -q '"Mode"' <<<"$(curl -sf "http://${ADDR}/api/sessions")"
 curl -sf "http://${ADDR}/api/sensors" >/dev/null
 curl -sf "http://${ADDR}/api/agents" >/dev/null
 curl -sf "http://${ADDR}/api/cost" >/dev/null
-curl -sf "http://${ADDR}/api/design" | grep -q '"pages"'
-curl -sf "http://${ADDR}/api/roadmap" | grep -q '"MVP 0"'
+grep -q '"pages"' <<<"$(curl -sf "http://${ADDR}/api/design")"
+grep -q '"MVP 0"' <<<"$(curl -sf "http://${ADDR}/api/roadmap")"
 curl -sf "http://${ADDR}/api/features" >/dev/null
 curl -sf "http://${ADDR}/api/toggles" >/dev/null
 curl -sf "http://${ADDR}/api/profile" >/dev/null
 curl -sf "http://${ADDR}/api/logs?tail=5" >/dev/null
-curl -sf "http://${ADDR}/" | grep -q "HarnessX"
+grep -q "HarnessX" <<<"$(curl -sf "http://${ADDR}/")"
 kill "$DASH_PID" 2>/dev/null || true
 wait "$DASH_PID" 2>/dev/null || true
 unset DASH_PID

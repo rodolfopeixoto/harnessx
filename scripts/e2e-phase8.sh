@@ -35,31 +35,31 @@ git -c user.email=t@t -c user.name=t commit -q -m init
 PID=$!
 
 # wait for server to bind
-for i in $(seq 1 40); do
+for _ in $(seq 1 40); do
   sleep 0.25
   if curl -sf "http://${ADDR}/api/health" >/dev/null; then break; fi
 done
 
 echo "→ /api/health"
-curl -sf "http://${ADDR}/api/health" | tee /tmp/hx-health.txt | grep -q '"ok":true'
+grep -q '"ok":true' <<<"$(curl -sf "http://${ADDR}/api/health" | tee /tmp/hx-health.txt)"
 
 echo "→ /api/sessions"
 curl -sf "http://${ADDR}/api/sessions" | tee /tmp/hx-sessions.txt
 grep -q '"Mode"' /tmp/hx-sessions.txt
 
 echo "→ /api/design"
-curl -sf "http://${ADDR}/api/design" | grep -q '"pages"'
+grep -q '"pages"' <<<"$(curl -sf "http://${ADDR}/api/design")"
 
 echo "→ /api/roadmap"
-curl -sf "http://${ADDR}/api/roadmap" | grep -q '"MVP 0"'
+grep -q '"MVP 0"' <<<"$(curl -sf "http://${ADDR}/api/roadmap")"
 
 echo "→ /api/sensors"
 curl -sf "http://${ADDR}/api/sensors" >/dev/null
 
 echo "→ / (static fallback)"
-curl -sf "http://${ADDR}/" | grep -q "HarnessX"
+grep -q "HarnessX" <<<"$(curl -sf "http://${ADDR}/")"
 
 echo "→ /api/logs?tail=5"
-curl -sf "http://${ADDR}/api/logs?tail=5" | grep -q '"lines"'
+grep -q '"lines"' <<<"$(curl -sf "http://${ADDR}/api/logs?tail=5")"
 
 echo "✓ e2e-phase8 passed"

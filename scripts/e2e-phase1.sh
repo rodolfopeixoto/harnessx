@@ -19,7 +19,7 @@ cd "$WORK"
 git init -q
 
 echo "→ harness version"
-"$BIN" version | grep -q "harness "
+grep -q "harness " <<<"$("$BIN" version)"
 
 echo "→ harness init"
 "$BIN" init
@@ -27,12 +27,12 @@ test -f .harness/db/harness.sqlite
 
 echo "→ harness doctor"
 DOCTOR_OUT="$("$BIN" doctor --plain || true)"
-echo "$DOCTOR_OUT" | grep -q "HarnessX Doctor"
-echo "$DOCTOR_OUT" | grep -q "Project"
+grep -q "HarnessX Doctor" <<<"$DOCTOR_OUT"
+grep -q "Project" <<<"$DOCTOR_OUT"
 
 echo "→ harness logs"
 LOGS_OUT="$("$BIN" logs --tail 5)"
-echo "$LOGS_OUT" | grep -q '"stage":"init"'
+grep -q '"stage":"init"' <<<"$LOGS_OUT"
 
 if command -v sqlite3 >/dev/null; then
   COUNT="$(sqlite3 .harness/db/harness.sqlite 'select count(*) from sessions;')"

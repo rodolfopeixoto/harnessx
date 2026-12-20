@@ -48,20 +48,20 @@ grep -qE "specs/.+\.md" /tmp/hx-x-art.txt
 echo "→ artifact cat"
 SPEC_REL="$(ls .harness/artifacts/specs | head -1)"
 "$BIN" artifact cat "specs/${SPEC_REL}" > /tmp/hx-x-cat.txt
-head -3 /tmp/hx-x-cat.txt | grep -q "Spec:"
+grep -q "Spec:" <<<"$(head -3 /tmp/hx-x-cat.txt)"
 
 echo "→ spec init"
-"$BIN" spec init --name oss-readiness "MFA scaffold" | grep -q "wrote spec:"
+grep -q "wrote spec:" <<<"$("$BIN" spec init --name oss-readiness "MFA scaffold")"
 test -s .harness/artifacts/specs/oss-readiness.md
 
 echo "→ skill list (empty)"
-"$BIN" skill list | grep -q "no skill versions"
+grep -q "no skill versions" <<<"$("$BIN" skill list)"
 
 echo "→ completion bash + zsh"
 "$BIN" completion bash > /tmp/hx-x-comp-b.sh
-head -1 /tmp/hx-x-comp-b.sh | grep -q "bash completion for harness"
+grep -q "bash completion for harness" <<<"$(head -1 /tmp/hx-x-comp-b.sh)"
 "$BIN" completion zsh > /tmp/hx-x-comp-z.sh
-head -1 /tmp/hx-x-comp-z.sh | grep -q "compdef harness"
+grep -q "compdef harness" <<<"$(head -1 /tmp/hx-x-comp-z.sh)"
 
 if command -v sqlite3 >/dev/null; then
   COUNT=$(sqlite3 .harness/db/harness.sqlite 'select count(*) from sessions;')

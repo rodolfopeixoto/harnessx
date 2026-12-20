@@ -38,7 +38,7 @@ esac
 
 target="harness-${os}-${arch}"
 tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | \
-       grep -m1 '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')"
+       sed -nE '0,/"tag_name"/s/.*"tag_name"[^"]*"([^"]+)".*/\1/p')"
 if [[ -z "${tag}" ]]; then
   echo "could not resolve latest tag from GitHub API" >&2
   exit 1
