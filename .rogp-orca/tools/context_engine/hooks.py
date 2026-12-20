@@ -6,13 +6,16 @@
 | antes da compactação | PreCompact | PreCompact | PreCompress | (não existe: limiar no PreInvocation) |
 | depois da compactação | SessionStart compact / PostCompact | PostCompact | (próximo BeforeAgent) | — |
 | fim do turno | Stop | Stop | AfterAgent | Stop |
+| (fim do turno: portão local) | Stop block | Stop block | AfterAgent deny | Stop continue |
 | fim de subagente | SubagentStop | SubagentStop | — | — |
 | depois de comando | PostToolUse/PostToolUseFailure (Bash) | PostToolUse | AfterTool (run_shell_command) | PostToolUse (run_command) |
 
 Os hooks nunca bloqueiam o cliente por erro interno: falhas vão para
-`<git-path>/rogp-context/hooks.log` e a saída é neutra. Só o Stop pede ao agente
-para registrar o checkpoint quando o limiar de contexto foi atingido (uma vez
-por faixa e por sessão).
+`<git-path>/rogp-context/hooks.log` e a saída é neutra. O fim do turno pede ao
+agente para registrar o checkpoint quando o limiar de contexto foi atingido (uma
+vez por faixa e por sessão) e, havendo alterações que o portão local ainda não
+aprovou, para rodar `verify.py` antes de declarar o trabalho pronto (uma vez por
+estado da árvore e por sessão; nunca quando o cliente já continua por um hook).
 """
 from __future__ import annotations
 
@@ -77,6 +80,9 @@ def orientation(measure=None, checkpoint=True):
                 lines.append(f"Confirme o estado com `{cli()} handoff check` antes de seguir a próxima ação.")
         except ValueError:
             lines.append("Nenhum checkpoint registrado ainda neste projeto.")
+    gate = _gate("orientation")
+    if gate:
+        lines.append(gate)
     if measure and measure.get("tokens") is not None:
         lines.append(f"Contexto: {measure['tokens']} tokens ({measure['action']}; alvo {measure['target']}, teto {measure['limit']}).")
     return "\n".join(lines)
@@ -112,6 +118,18 @@ def pointers(prompt, limit=None):
     for hit in hits:
         lines.append(f"- {hit['ref']} · {hit['heading']}")
     return "\n".join(lines)
+
+
+def shell_script(command):
+    """Comando em lista (Codex): ["bash", "-lc", "<script>"] é o script; outra lista vira texto citado."""
+    if not isinstance(command, list):
+        return command
+    parts = [str(part) for part in command]
+    if (len(parts) >= 3 and Path(parts[0]).name in ("sh", "bash", "zsh", "dash")
+            and re.fullmatch(r"-[a-z]*c[a-z]*", parts[1])):
+        return parts[2]
+    import shlex
+    return shlex.join(parts)
 
 
 def background_vectors(index):
@@ -188,7 +206,16 @@ def on_stop(client, session, transcript, entry, already_continuing):
                     f"publicado com evidência: `{cli()} checkpoint --id <nova-revisão> --step \"...\" "
                     f"--verification \"...\" --next \"...\"`. Depois disso pode parar.")
     evidence.write_auto("stop", client=client, session=session, transcript=transcript, min_interval=600)
-    return None
+    return None if already_continuing else _gate("request", entry)
+
+
+def _gate(action, entry=None):
+    """Portão local (local_gate/agent.py): orientação no início e pedido de verificação no fim do turno."""
+    try:
+        from local_gate import agent
+    except ImportError:
+        return None
+    return agent.orientation() if action == "orientation" else agent.request(entry)
 
 
 def _latest_published():
@@ -302,8 +329,7 @@ def codex(event, payload, session, transcript, entry):
     if event == "PostToolUse":
         tool_input = payload.get("tool_input") or {}
         command = tool_input.get("command") or tool_input.get("cmd") or ""
-        if isinstance(command, list):
-            command = " ".join(map(str, command))
+        command = shell_script(command)
         response = payload.get("tool_response")
         code = exit_code(response if isinstance(response, str) else json.dumps(response, ensure_ascii=False))
         evidence.record_command(command, 0 if code is None else code, "codex",
@@ -325,6 +351,11 @@ def gemini(event, payload, session, transcript, entry):
     if event in ("AfterAgent", "SessionEnd"):
         evidence.write_auto("stop" if event == "AfterAgent" else "session-end", client="gemini",
                             session=session, transcript=transcript, min_interval=600 if event == "AfterAgent" else 0)
+        if event == "AfterAgent" and not payload.get("stop_hook_active"):
+            # "deny" rejeita a resposta e devolve o motivo ao agente como novo pedido.
+            reason = _gate("request", entry)
+            if reason:
+                return _json({"decision": "deny", "reason": reason})
         return _json({})
     if event == "AfterTool":
         command = (payload.get("tool_input") or {}).get("command") or ""

@@ -86,7 +86,7 @@ def gemini(since):
                 continue
             raw = path.read_text(encoding="utf-8", errors="replace")
             if path.suffix == ".jsonl":
-                messages = [json.loads(l) for l in raw.splitlines() if l.strip().startswith("{")]
+                messages = [json.loads(line) for line in raw.splitlines() if line.strip().startswith("{")]
             else:
                 messages = json.loads(raw).get("messages", [])
             for message in messages:

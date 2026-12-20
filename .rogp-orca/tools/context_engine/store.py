@@ -83,7 +83,8 @@ class Index:
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version != SCHEMA:
             for table in ("meta", "files", "chunks", "chunks_fts", "vectors", "vec_chunks"):
-                self.db.execute(f"DROP TABLE IF EXISTS {table}")
+                # Nome de tabela vem da tupla literal acima, nunca de entrada externa.
+                self.db.execute(f"DROP TABLE IF EXISTS {table}")  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
             self.db.executescript(f"""
                 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
                 CREATE TABLE files(path TEXT PRIMARY KEY, source TEXT, mtime_ns INTEGER, size INTEGER,
@@ -197,11 +198,12 @@ class Index:
     def _delete(self, name):
         ids = [r[0] for r in self.db.execute("SELECT id FROM chunks WHERE path=?", (name,))]
         if ids:
+            # Só placeholders "?" entram no texto; os valores vão como parâmetros.
             marks = ",".join("?" * len(ids))
-            self.db.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({marks})", ids)
-            self.db.execute(f"DELETE FROM vectors WHERE chunk_id IN ({marks})", ids)
+            self.db.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({marks})", ids)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
+            self.db.execute(f"DELETE FROM vectors WHERE chunk_id IN ({marks})", ids)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
             if self._vec_table_exists():
-                self.db.execute(f"DELETE FROM vec_chunks WHERE chunk_id IN ({marks})", ids)
+                self.db.execute(f"DELETE FROM vec_chunks WHERE chunk_id IN ({marks})", ids)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
             self.db.execute("DELETE FROM chunks WHERE path=?", (name,))
         self.db.execute("DELETE FROM files WHERE path=?", (name,))
 
@@ -238,7 +240,7 @@ class Index:
                 part = rows[start:start + 256]
                 vectors = cache.vectors([f"{heading}\n{text}" for _, heading, text in part])
                 self.db.executemany("INSERT OR REPLACE INTO vectors VALUES (?, ?)",
-                                    [(row[0], vec.tobytes()) for row, vec in zip(part, vectors)])
+                                    [(row[0], vec.tobytes()) for row, vec in zip(part, vectors, strict=True)])
                 if progress:
                     progress(start + len(part), len(rows))
             self.db.commit()
@@ -314,14 +316,14 @@ class Index:
                 scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank)
         if scores and not CODE_QUERY.search(query):
             # Pergunta em linguagem natural: documentação antes de código e dados.
-            marks = ",".join("?" * len(scores))
-            for chunk_id, layer, kind, path in self.db.execute(
+            marks = ",".join("?" * len(scores))  # só placeholders; os IDs vão como parâmetros
+            for chunk_id, layer, kind, path in self.db.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
                     f"SELECT id, layer, kind, path FROM chunks WHERE id IN ({marks})", list(scores)):
                 scores[chunk_id] *= NL_PRIOR.get(kind, NL_PRIOR.get(layer, 1.0)) * (
                     DATA_PRIOR if kind != "hub" and Path(path).suffix in DATA_EXT else 1.0)
         if scores:
-            marks = ",".join("?" * len(scores))
-            for (chunk_id,) in self.db.execute(
+            marks = ",".join("?" * len(scores))  # só placeholders; os IDs vão como parâmetros
+            for (chunk_id,) in self.db.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
                     f"SELECT id FROM chunks WHERE kind='hub-retired' AND id IN ({marks})", list(scores)):
                 if include_retired:
                     scores[chunk_id] *= RETIRED_PRIOR

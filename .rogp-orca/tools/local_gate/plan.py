@@ -1,0 +1,424 @@
+"""Plano de verificação: que passos rodam em cada estágio, na ordem testes → lint → tipos → segurança.
+
+Regras de composição:
+
+- Comandos do próprio projeto vêm primeiro e não são duplicados. `gate.json` manda
+  em tudo; depois `make <alvo>`; depois scripts do package.json; por último o que
+  a linguagem oferece (pytest/unittest, `go test`, `cargo test`...).
+- Um comando de lint do projeto cobre as linguagens cujas ferramentas aparecem no
+  texto dele (eslint → JS/TS, ruff → Python...). As outras linguagens recebem o
+  linter do kit, com a configuração do projeto quando existe, senão a padrão.
+- Segurança roda sempre e não pode ser desligada: segredos (gitleaks), SAST
+  (opengrep), dependências (osv-scanner, govulncheck), Dockerfile (hadolint) e IaC
+  (regras de Terraform, Kubernetes e Compose do opengrep).
+- `pre-commit` é rápido: só arquivos preparados, linters por arquivo e segredos.
+  `pre-push` e `full` rodam tudo.
+- `advisory` (só por gate.json) roda por último e informa sem reprovar: serve para
+  conferências que dependem de terceiros, como mudanças em referências externas.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+import re
+
+from . import defaults, env, tools
+from .detect import Project
+
+PHASES = ("deps", "tests", "lint", "types", "security", "advisory")
+PHASE_TITLES = {"deps": "dependências", "tests": "testes", "lint": "lint", "types": "tipos", "security": "segurança",
+                "advisory": "consultivo (não reprova)"}
+STAGES = ("full", "pre-push", "pre-commit")
+# Linguagens que precisam de lint quando aparecem.
+LINTED = ("python", "javascript", "typescript", "go", "rust", "ruby", "shell", "yaml", "json", "toml", "markdown",
+          "docker", "terraform")
+SECURITY_IDS = ("security:secrets", "security:secrets-history", "security:secrets-worktree", "security:sast",
+                "security:deps", "security:dockerfile", "security:govulncheck")
+
+
+@dataclass
+class Step:
+    id: str
+    phase: str
+    label: str
+    argv: list | None = None
+    cwd: str = "."
+    tools: tuple = ()
+    builtin: str | None = None
+    files: list = field(default_factory=list)
+    origin: str = "kit"
+    env: dict = field(default_factory=dict)
+    ok_codes: tuple = (0,)
+    shell: str | None = None
+
+    def describe(self):
+        if self.shell:
+            return self.shell
+        if self.argv:
+            shown = [a if len(a) < 80 else "…" + a[-40:] for a in self.argv]
+            suffix = f" (+{len(self.files)} arquivo(s))" if self.files else ""
+            return " ".join(shown) + suffix
+        return f"verificação interna {self.builtin}" + (f" ({len(self.files)} arquivo(s))" if self.files else "")
+
+
+@dataclass
+class Plan:
+    stage: str
+    steps: list = field(default_factory=list)
+    pending: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+    project: Project | None = None
+    skip: set = field(default_factory=set)
+    covered: set = field(default_factory=set)
+
+    def add(self, step):
+        if step.id in self.skip:
+            self.notes.append(f"Passo pulado por gate.json: {step.id}")
+            return
+        self.steps.append(step)
+
+    def required_tools(self):
+        return sorted({t for step in self.steps for t in step.tools})
+
+    def ordered(self):
+        return sorted(self.steps, key=lambda s: PHASES.index(s.phase))
+
+
+def default_config_path(name):
+    """Configuração padrão do kit materializada no cache (usada quando o projeto não tem a sua)."""
+    folder = tools.home() / "defaults"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    content = defaults.FILES[name][1]
+    if not path.is_file() or path.read_text(encoding="utf-8") != content:
+        path.write_text(content, encoding="utf-8")
+    return str(path)
+
+
+def _commands(plan, section, phase):
+    """Comandos declarados em gate.json para uma fase: {"tests": {"commands": ["..."]}}."""
+    spec = plan.project.config.get(section) or {}
+    commands = spec.get("commands") or []
+    for number, command in enumerate(commands, 1):
+        if not isinstance(command, str) or not command.strip():
+            raise ValueError(f"gate.json: {section}.commands[{number - 1}] deve ser um texto")
+        plan.add(Step(f"{phase}:gate-{number}", phase, f"{command} (gate.json)", shell=command, origin="projeto"))
+    return bool(commands)
+
+
+# ------------------------------------------------------------------ dependências
+def deps_steps(plan):
+    project = plan.project
+    if project.package is None or (project.root / "node_modules").is_dir():
+        return
+    if not project.lockfile():
+        plan.pending.append("Node sem lockfile: rode `npm install` (ou pnpm/yarn) e versione o lockfile para instalações "
+                            "reproduzíveis")
+        return
+    manager = project.package_manager()
+    argv = {"pnpm": ["pnpm", "install", "--frozen-lockfile"], "yarn": ["yarn", "install", "--frozen-lockfile"],
+            "bun": ["bun", "install", "--frozen-lockfile"], "npm": ["npm", "ci"]}[manager]
+    plan.add(Step("deps:node", "deps", f"instalar dependências Node ({manager}, lockfile congelado)", argv,
+                  origin="projeto"))
+
+
+# ------------------------------------------------------------------ testes
+def test_steps(plan):
+    project = plan.project
+    if _commands(plan, "tests", "tests"):
+        return
+    target = project.make_target("test", "tests", "check")
+    if target and (target != "check" or "test" in project.make_recipes.get(target, "")):
+        plan.add(Step("tests:make", "tests", f"make {target}", ["make", target], origin="projeto"))
+        return
+    found = False
+    if project.script("test"):
+        plan.add(Step("tests:node", "tests", f"script test do package.json ({project.package_manager()})",
+                      project.run_script("test"), origin="projeto"))
+        found = True
+    if project.has("python"):
+        python = project.python()
+        if project.uses_pytest():
+            plan.add(Step("tests:python", "tests", "pytest", [python, "-m", "pytest", "-q"], origin="projeto"))
+            found = True
+        else:
+            tests = project.python_tests()
+            styles = {"test*.py": [t for t in tests if PurePosixPath(t).name.startswith("test")],
+                      "*_test.py": [t for t in tests if PurePosixPath(t).name.endswith("_test.py")]}
+            for pattern, names in styles.items():
+                if not names:
+                    continue
+                folders = sorted({PurePosixPath(n).parts[0] if len(PurePosixPath(n).parts) > 1 else "." for n in names})
+                for folder in folders:
+                    suffix = "" if pattern == "test*.py" else "-sufixo"
+                    plan.add(Step(f"tests:python-{folder.strip('.') or 'raiz'}{suffix}", "tests",
+                                  f"unittest em {folder} ({pattern})",
+                                  [python, "-B", "-m", "unittest", "discover", "-s", folder, "-p", pattern],
+                                  origin="kit"))
+                    found = True
+    for module in project.go_modules():
+        prefix = "" if module == "." else module + "/"
+        if any(f.startswith(prefix) and f.endswith("_test.go") for f in project.files_of("go")):
+            plan.add(Step(f"tests:go-{module.strip('.') or 'raiz'}", "tests", f"go test em {module}",
+                          ["go", "test", "./..."], cwd=module, origin="kit"))
+            found = True
+    if project.cargo():
+        plan.add(Step("tests:rust", "tests", "cargo test", ["cargo", "test", "--all-targets"], origin="kit"))
+        found = True
+    if project.has("ruby"):
+        if project.gem("rspec") or (project.root / "spec").is_dir():
+            plan.add(Step("tests:ruby", "tests", "rspec", ["bundle", "exec", "rspec"], origin="projeto"))
+            found = True
+        elif any(re.search(r"(^|/)test/.*_test\.rb$", f) for f in project.files_of("ruby")):
+            plan.add(Step("tests:ruby", "tests", "rake test", ["bundle", "exec", "rake", "test"], origin="projeto"))
+            found = True
+    if not found:
+        plan.pending.append("Projeto sem testes automáticos: nenhum teste detectado (package.json test, make test, "
+                            "pytest/unittest, go test, cargo test, rspec) nem declarado em gate.json")
+        plan.add(Step("tests:ausentes", "tests", "testes automáticos", builtin="no_tests", origin="kit"))
+        return
+    # Há testes no projeto, mas uma linguagem pode ter ficado sem nenhum: avisa, sem reprovar.
+    if project.has("python") and not (project.uses_pytest() or project.python_tests() or project.script("test")):
+        plan.notes.append("Há código Python sem nenhum teste test_*.py ou *_test.py")
+    if project.has("go") and not any(f.endswith("_test.go") for f in project.files_of("go")):
+        plan.notes.append("Há código Go sem nenhum arquivo *_test.go")
+    if (project.has("javascript") or project.has("typescript")) and not project.script("test"):
+        plan.notes.append("Há código JavaScript/TypeScript sem script test no package.json")
+
+
+# ------------------------------------------------------------------ lint
+def project_lint(plan):
+    """Comandos de lint do projeto e as linguagens que cobrem."""
+    project = plan.project
+    covered = set()
+    spec = project.config.get("lint") or {}
+    if _commands(plan, "lint", "lint"):
+        covered |= set(spec.get("covers") or project.lint_covers(" ".join(spec.get("commands") or [])))
+    else:
+        target = project.make_target("lint")
+        if target:
+            plan.add(Step("lint:make", "lint", "make lint", ["make", "lint"], origin="projeto"))
+            covered |= project.lint_covers(project.make_recipes.get(target, ""))
+        name = project.script("lint")
+        if name:
+            plan.add(Step("lint:node", "lint", f"script lint do package.json ({project.package_manager()})",
+                          project.run_script(name), origin="projeto"))
+            text = project.script_text(name)
+            found = project.lint_covers(text)
+            covered |= found or {"javascript", "typescript"}
+    return covered
+
+
+def config_flag(project, check, name, flag):
+    """Argumentos de config: nenhum quando o projeto tem a sua; senão a padrão do kit."""
+    if check(project):
+        return []
+    return [flag, default_config_path(name)]
+
+
+def lint_steps(plan, files=None):
+    project = plan.project
+    staged = files is not None
+    covered = set() if staged else project_lint(plan)
+    covered |= set((project.config.get("lint") or {}).get("covers") or [])
+    plan.covered |= covered
+
+    def pick(*languages):
+        chosen = [f for language in languages for f in project.files_of(language)]
+        if staged:
+            chosen = [f for f in chosen if f in files]
+        return chosen
+
+    if staged:
+        plan.add(Step("lint:whitespace", "lint", "espaços e marcadores de conflito no que foi preparado",
+                      ["git", "diff", "--cached", "--check"], origin="kit"))
+    if "python" not in covered and pick("python"):
+        plan.add(Step("lint:python", "lint", "ruff",
+                      [tools.path("ruff"), "check", "--force-exclude", "--no-cache", "--output-format=concise",
+                       *config_flag(project, Project.ruff_config, "ruff.toml", "--config")],
+                      tools=("venv",), files=pick("python")))
+    js = pick("javascript", "typescript")
+    if js and not ({"javascript", "typescript"} <= covered):
+        if project.eslint_config():
+            eslint = project.node_bin("eslint")
+            if eslint:
+                plan.add(Step("lint:js", "lint", "eslint (configuração do projeto)",
+                              [str(eslint), "--max-warnings", "0"], files=js if staged else ["."],
+                              origin="projeto"))
+            elif not staged:
+                plan.add(Step("lint:js", "lint", "eslint (configuração do projeto)", builtin="missing",
+                              shell="ESLint configurado no projeto, mas node_modules/.bin/eslint não existe: "
+                                    "adicione eslint às devDependencies e instale"))
+        else:
+            argv = [tools.path("biome"), "lint", "--error-on-warnings", "--no-errors-on-unmatched"]
+            if not project.biome_config():
+                argv.append("--config-path=" + str(Path(default_config_path("biome.json")).parent))
+            plan.add(Step("lint:js", "lint", "biome lint", argv, tools=("biome",), files=js))
+    if "go" not in covered and pick("go"):
+        if staged:
+            plan.add(Step("lint:go-fmt", "lint", "gofmt", builtin="gofmt", files=pick("go")))
+        else:
+            for module in project.go_modules():
+                argv = [tools.path("golangci-lint"), "run",
+                        *([] if project.golangci_config(module) else ["--config", default_config_path(".golangci.yml")]),
+                        "./..."]
+                plan.add(Step(f"lint:go-{module.strip('.') or 'raiz'}", "lint", f"golangci-lint em {module}", argv,
+                              cwd=module, tools=("golangci-lint",)))
+    if "rust" not in covered and project.cargo() and not staged:
+        plan.add(Step("lint:rust-clippy", "lint", "cargo clippy",
+                      ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]))
+        plan.add(Step("lint:rust-fmt", "lint", "cargo fmt --check", ["cargo", "fmt", "--check"]))
+    if "ruby" not in covered and pick("ruby"):
+        if project.gem("rubocop") and not staged:
+            plan.add(Step("lint:ruby", "lint", "rubocop", ["bundle", "exec", "rubocop"], origin="projeto"))
+        elif project.gem("standard") and not staged:
+            plan.add(Step("lint:ruby", "lint", "standardrb", ["bundle", "exec", "standardrb"], origin="projeto"))
+        else:
+            if not (project.gem("rubocop") or project.gem("standard")):
+                plan.pending.append("Ruby sem RuboCop: adicione `gem \"rubocop\", require: false` ao grupo de "
+                                    "desenvolvimento do Gemfile; até lá só a sintaxe (`ruby -wc`) é verificada")
+            plan.add(Step("lint:ruby-sintaxe", "lint", "ruby -wc", builtin="ruby_syntax", files=pick("ruby")))
+    if "shell" not in covered and pick("shell"):
+        argv = [tools.path("shellcheck")]
+        if not project.exists(".shellcheckrc"):
+            argv += ["--severity=warning"]
+        plan.add(Step("lint:shell", "lint", "shellcheck", argv, tools=("shellcheck",), files=pick("shell")))
+    if "yaml" not in covered and pick("yaml"):
+        plan.add(Step("lint:yaml", "lint", "yamllint",
+                      [tools.path("yamllint"), "--no-warnings",
+                       *config_flag(project, Project.yamllint_config, ".yamllint.yaml", "-c")],
+                      tools=("venv",), files=pick("yaml")))
+    if "json" not in covered and pick("json"):
+        plan.add(Step("lint:json", "lint", "JSON válido", builtin="json", files=pick("json")))
+    if "toml" not in covered and pick("toml"):
+        plan.add(Step("lint:toml", "lint", "TOML válido", builtin="toml", files=pick("toml")))
+    if "markdown" not in covered and pick("markdown"):
+        plan.add(Step("lint:markdown", "lint", "rumdl",
+                      [tools.path("rumdl"), "check", "--no-cache", "--respect-gitignore=false",
+                       *config_flag(project, Project.markdown_config, ".rumdl.toml", "--config")],
+                      tools=("venv",), files=pick("markdown")))
+    if "terraform" not in covered and pick("terraform") and not staged:
+        plan.add(Step("lint:terraform", "lint", "terraform fmt -check", ["terraform", "fmt", "-check", "-recursive"]))
+    if staged and pick("docker"):
+        plan.add(Step("lint:dockerfile", "lint", "hadolint (Dockerfile)",
+                      [tools.path("hadolint"), "--failure-threshold", "warning"], tools=("hadolint",),
+                      files=pick("docker")))
+
+
+def policy_steps(plan):
+    if plan.project.workflows():
+        plan.pending.append("GitHub Actions encontrado (" + ", ".join(plan.project.workflows()) + "): a regra é rodar "
+                            "tudo localmente; migre cada workflow para o portão (procedures/LOCAL_GATE.md#migrar-actions) "
+                            "e remova .github/workflows")
+        plan.add(Step("lint:sem-actions", "lint", "sem GitHub Actions", builtin="no_actions",
+                      files=plan.project.workflows()))
+
+
+# ------------------------------------------------------------------ tipos
+def type_steps(plan):
+    project = plan.project
+    if _commands(plan, "types", "types"):
+        return
+    target = project.make_target("typecheck", "types", "type-check")
+    if target:
+        plan.add(Step("types:make", "types", f"make {target}", ["make", target], origin="projeto"))
+        return
+    name = project.script("typecheck", "type-check", "types", "check:types", "tsc", "lint:types")
+    if not name and project.script("check") and re.search(r"\b(tsc|vue-tsc|svelte-check)\b", project.script_text("check")):
+        name = "check"
+    if name:
+        plan.add(Step("types:node", "types", f"script {name} do package.json", project.run_script(name),
+                      origin="projeto"))
+    elif project.has("typescript") and (project.root / "tsconfig.json").is_file():
+        tsc = project.node_bin("tsc")
+        if tsc:
+            plan.add(Step("types:ts", "types", "tsc --noEmit", [str(tsc), "--noEmit", "-p", "tsconfig.json"],
+                          origin="projeto"))
+        else:
+            plan.add(Step("types:ts", "types", "tsc", builtin="missing",
+                          shell="TypeScript com tsconfig.json, mas node_modules/.bin/tsc não existe: "
+                                "adicione typescript às devDependencies"))
+    if project.has("python"):
+        if project.mypy_config():
+            plan.add(Step("types:python", "types", "mypy", [project.python(), "-m", "mypy", "."], origin="projeto"))
+        elif project.pyright_config():
+            pyright = project.node_bin("pyright")
+            plan.add(Step("types:python", "types", "pyright", [str(pyright) if pyright else "pyright"],
+                          origin="projeto"))
+
+
+# ------------------------------------------------------------------ segurança
+def security_steps(plan, refs=None):
+    project = plan.project
+    stage = plan.stage
+    gitleaks = tools.path("gitleaks")
+    common = ["--redact", "--no-banner", "--exit-code", "1", "--log-level", "warn"]
+    if stage == "pre-commit":
+        plan.add(Step("security:secrets", "security", "gitleaks (arquivos preparados)",
+                      [gitleaks, "git", "--pre-commit", "--staged", *common], tools=("gitleaks",)))
+        return
+    if stage == "pre-push":
+        for number, log_opts in enumerate(refs or [], 1):
+            plan.add(Step(f"security:secrets-{number}" if len(refs) > 1 else "security:secrets", "security",
+                          f"gitleaks (commits enviados: {log_opts})",
+                          [gitleaks, "git", f"--log-opts={log_opts}", *common], tools=("gitleaks",)))
+    else:
+        if env.is_git() and env.head():
+            # Só a branch atual: sem --log-opts o gitleaks varre todas as refs, inclusive internas
+            # (refs/orca/*, stash, branches de outras sessões) que não serão publicadas.
+            plan.add(Step("security:secrets-history", "security", "gitleaks (histórico da branch atual)",
+                          [gitleaks, "git", "--log-opts=HEAD", *common], tools=("gitleaks",)))
+        plan.add(Step("security:secrets-worktree", "security", "gitleaks (alterações não commitadas e arquivos novos)",
+                      builtin="secrets_worktree", tools=("gitleaks",)))
+    languages = {language for language in tools.RULE_DIRS if project.has(language)}
+    if project.iac()["kubernetes"] or project.iac()["compose"]:
+        languages.add("yaml")
+    if languages:
+        plan.add(Step("security:sast", "security", "opengrep (regras de segurança: " + ", ".join(sorted(languages)) + ")",
+                      builtin="sast", tools=("opengrep", "rules"), files=sorted(languages)))
+    else:
+        plan.notes.append("Sem código analisável por SAST (só documentos e dados)")
+    if project.manifests():
+        plan.add(Step("security:deps", "security", "osv-scanner (dependências: " + ", ".join(project.manifests()[:6])
+                      + ("…" if len(project.manifests()) > 6 else "") + ")", builtin="osv", tools=("osv-scanner",)))
+    else:
+        plan.notes.append("Nenhum manifesto ou lockfile de dependências encontrado para auditar")
+    for module in project.go_modules():
+        plan.add(Step(f"security:govulncheck-{module.strip('.') or 'raiz'}", "security", f"govulncheck em {module}",
+                      builtin="govulncheck", cwd=module, tools=("govulncheck",)))
+    if project.dockerfiles():
+        plan.add(Step("security:dockerfile", "security", "hadolint (Dockerfile)",
+                      [tools.path("hadolint"), "--failure-threshold", "warning"], tools=("hadolint",),
+                      files=project.dockerfiles()))
+    spec = project.config.get("security") or {}
+    _commands(plan, "security", "security")
+    if not spec.get("commands"):
+        name = project.script("security", "audit")
+        if name:
+            plan.add(Step("security:node", "security", f"script {name} do package.json", project.run_script(name),
+                          origin="projeto"))
+
+
+def build(stage="full", refs=None, project=None):
+    if stage not in STAGES:
+        raise ValueError(f"Estágio desconhecido: {stage} (use {', '.join(STAGES)})")
+    project = project or Project()
+    plan = Plan(stage=stage, project=project)
+    skip = set((project.config.get("skip") or []))
+    blocked = sorted(s for s in skip if s.startswith("security") or s.startswith("tests:ausentes"))
+    if blocked:
+        raise ValueError("gate.json não pode pular segurança nem a falta de testes: " + ", ".join(blocked))
+    plan.skip = skip
+    if stage == "pre-commit":
+        staged = env.staged_files()
+        lint_steps(plan, files=staged)
+        security_steps(plan)
+        return plan
+    deps_steps(plan)
+    test_steps(plan)
+    lint_steps(plan)
+    policy_steps(plan)
+    type_steps(plan)
+    security_steps(plan, refs)
+    _commands(plan, "advisory", "advisory")
+    return plan

@@ -76,15 +76,23 @@ def _mask_quoted_separators(command: str):
     return "".join(out)
 
 
+# `sh -c '...'`: o script entre aspas é o que roda; vira um subshell para ser analisado.
+SHELL_C = re.compile(r"""(?<![\w-])(?:sh|bash|zsh|dash)\s+-[a-z]*c[a-z]*\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")""")
+# Texto entre aspas é argumento (código de `python3 -c`, `node -e`, mensagem, nome de arquivo), não executor.
+QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\\\]|\\\\.)*\"")
+
+
 def analyze_command(command: str):
     """(tipo, piped): teste ou build só quando um segmento de fato executa a ferramenta;
     piped quando a saída desse segmento segue por `|`, que devolve o código do último comando."""
     kinds, piped = set(), False
     # Redirecionamentos como 2>&1 e &> não separam comandos.
-    unredirected = re.sub(r"\d*[<>]&(\d+|-)?|&>>?", " ", _mask_quoted_separators(_strip_heredocs(command)))
+    unwrapped = SHELL_C.sub(lambda m: " ( " + (m.group(1) if m.group(1) is not None else m.group(2)) + " ) ",
+                            _strip_heredocs(command))
+    unredirected = re.sub(r"\d*[<>]&(\d+|-)?|&>>?", " ", _mask_quoted_separators(unwrapped))
     parts = SEGMENT.split(unredirected)
     for position in range(0, len(parts), 2):
-        segment = PREFIX.sub("", parts[position].strip())
+        segment = PREFIX.sub("", QUOTED.sub("''", parts[position]).strip())
         if not segment or segment.split()[0].rsplit("/", 1)[-1] in PASSIVE:
             continue
         kind = "test" if TEST.search(segment) else "build" if BUILD.search(segment) else None
@@ -576,7 +584,7 @@ def survival_summary(max_chars=3000):
     if record:
         evidence = record["evidence"]
         lines.append(f"- Branch {evidence.get('branch')} · HEAD {str(evidence.get('head'))[:10]} · "
-                     f"{evidence.get('dirty_count', 0)} arquivo(s) alterado(s): {', '.join(l[3:] for l in evidence.get('dirty', [])[:12])}")
+                     f"{evidence.get('dirty_count', 0)} arquivo(s) alterado(s): {', '.join(entry[3:] for entry in evidence.get('dirty', [])[:12])}")
         proof = _last_proof(evidence)
         if proof:
             lines.append(f"- Última prova observada: {proof}")

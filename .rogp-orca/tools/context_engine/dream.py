@@ -276,7 +276,7 @@ def run(since_days=None, min_sources=3, threshold=0.5, write=True):
     inbox = memory.read_jsonl("inbox.jsonl")
     lessons = merge_similar(lesson_candidates(records, inbox))
     lessons, duplicates, conflicts = against_canonical(lessons, index)
-    lessons = [l for l in lessons if l["explicit"] or score(l) >= threshold or len(l["sources"]) >= 2]
+    lessons = [item for item in lessons if item["explicit"] or score(item) >= threshold or len(item["sources"]) >= 2]
     terms = term_candidates(records, inbox, min_sources)
     hub_items = [r for r in records if r.get("kind") == "hub"] + [
         {"origin": "inbox", "ts": i["ts"], "text": i["text"]} for i in inbox if i["target"] == "hub"]

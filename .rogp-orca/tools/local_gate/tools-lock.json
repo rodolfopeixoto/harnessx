@@ -1,0 +1,372 @@
+{
+ "comment": "Ferramentas do portão local com versão e sha256 fixos. Gere de novo com `python3 maintenance/lock_gate_tools.py` (quarentena de releases recentes) e rode a suíte do kit.",
+ "generated": "2026-12-20",
+ "cooldown_days": 7,
+ "platforms": [
+  "linux-x86_64",
+  "linux-arm64",
+  "darwin-x86_64",
+  "darwin-arm64"
+ ],
+ "binaries": {
+  "gitleaks": {
+   "version": "8.30.1",
+   "repo": "gitleaks/gitleaks",
+   "published": "2026-03-21T02:17:58Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+     "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+     "size": 8230402,
+     "member": "gitleaks"
+    },
+    "linux-arm64": {
+     "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+     "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+     "size": 7601421,
+     "member": "gitleaks"
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz",
+     "sha256": "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+     "size": 8359235,
+     "member": "gitleaks"
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+     "sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+     "size": 7897593,
+     "member": "gitleaks"
+    }
+   }
+  },
+  "opengrep": {
+   "version": "2.1.0",
+   "repo": "opengrep/opengrep",
+   "published": "2026-11-25T14:54:41Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_linux_x86",
+     "sha256": "d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974",
+     "size": 161695104
+    },
+    "linux-arm64": {
+     "url": "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_linux_aarch64",
+     "sha256": "3abfc87d66f208efd143a1b408d489af934cea7d9968ab1f37dca001f9886092",
+     "size": 165911416
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_osx_x86",
+     "sha256": "4009b6fa5c45e027835b54837eedf7aa5ea7d778c77a9f98f27cfbc463b2a0da",
+     "size": 167123072
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_osx_arm64",
+     "sha256": "0beb60121c3f1702c0aee34c0a7ca02599902f16676f54e4a95f317838f19bdd",
+     "size": 175536424
+    }
+   }
+  },
+  "osv-scanner": {
+   "version": "2.7.1",
+   "repo": "google/osv-scanner",
+   "published": "2026-11-09T04:15:04Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64",
+     "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+     "size": 58187936
+    },
+    "linux-arm64": {
+     "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64",
+     "sha256": "983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81",
+     "size": 54198432
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_amd64",
+     "sha256": "b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b",
+     "size": 59352784
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64",
+     "sha256": "b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3",
+     "size": 55745714
+    }
+   }
+  },
+  "hadolint": {
+   "version": "2.16.1",
+   "repo": "hadolint/hadolint",
+   "published": "2026-12-07T12:58:46Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64",
+     "sha256": "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244",
+     "size": 56665608
+    },
+    "linux-arm64": {
+     "url": "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-arm64",
+     "sha256": "1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e",
+     "size": 61590440
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-macos-x86_64",
+     "sha256": "a92fe0bfefe1d4aa5082c54ad051f1e9c8b5b21f0a9cfa475867ee1cd5882672",
+     "size": 23960336
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-macos-arm64",
+     "sha256": "9c04539bd0eb6306b07bb42431013ddc2099f3d3e2363449df11709008d61712",
+     "size": 105025288
+    }
+   }
+  },
+  "shellcheck": {
+   "version": "0.12.0",
+   "repo": "koalaman/shellcheck",
+   "published": "2026-12-03T04:47:02Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz",
+     "sha256": "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e",
+     "size": 2030480,
+     "member": "shellcheck-v0.12.0/shellcheck"
+    },
+    "linux-arm64": {
+     "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.gz",
+     "sha256": "67c620344c90f87fe229844d537bc45499c9e6bb93efeb136d0ccf05b6f51aed",
+     "size": 2262890,
+     "member": "shellcheck-v0.12.0/shellcheck"
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.gz",
+     "sha256": "5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65",
+     "size": 1903365,
+     "member": "shellcheck-v0.12.0/shellcheck"
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.gz",
+     "sha256": "c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307",
+     "size": 9515534,
+     "member": "shellcheck-v0.12.0/shellcheck"
+    }
+   }
+  },
+  "golangci-lint": {
+   "version": "2.16.0",
+   "repo": "golangci/golangci-lint",
+   "published": "2026-12-09T12:45:05Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz",
+     "sha256": "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758",
+     "size": 15704903,
+     "member": "golangci-lint-2.16.0-linux-amd64/golangci-lint"
+    },
+    "linux-arm64": {
+     "url": "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-arm64.tar.gz",
+     "sha256": "528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066",
+     "size": 14235442,
+     "member": "golangci-lint-2.16.0-linux-arm64/golangci-lint"
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-darwin-amd64.tar.gz",
+     "sha256": "7710ab59de86192b35ec8426689c2f872a76ee4bd9bb32d1b5250a46bcdbe073",
+     "size": 16113161,
+     "member": "golangci-lint-2.16.0-darwin-amd64/golangci-lint"
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-darwin-arm64.tar.gz",
+     "sha256": "8f3104e0d219eab74e020263cc3b7a19f5b8868bbf4778ccce2eaaa86bfe5bcf",
+     "size": 14962776,
+     "member": "golangci-lint-2.16.0-darwin-arm64/golangci-lint"
+    }
+   }
+  },
+  "biome": {
+   "version": "2.6.11",
+   "repo": "biomejs/biome",
+   "published": "2026-12-12T14:36:07Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-linux-x64",
+     "sha256": "c94c3ec02725db5bbeef2904990238f0321e8ba7c6a9f98b94f294719b0d3173",
+     "size": 88052216
+    },
+    "linux-arm64": {
+     "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-linux-arm64",
+     "sha256": "d79702c12ec362865d8865a0ab4932797bb337bf3ab71377180bd7a174a0057e",
+     "size": 80231664
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-x64",
+     "sha256": "5f0719892639cbc60736db80f904a17dfbe678ac8828400c2aa6f568cae2f8ed",
+     "size": 80420912
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-arm64",
+     "sha256": "d8242c51befc5685867cf6d103455e67a54a3de203f2287887806a95352f3f2b",
+     "size": 76725696
+    }
+   }
+  }
+ },
+ "python": {
+  "python_min": "3.10",
+  "packages": [
+   {
+    "name": "ruff",
+    "version": "0.17.7",
+    "published": "2026-12-10T16:23:54Z",
+    "sha256": [
+     "07883a843afd3bc75e484363c0ea6d32e983cd87e40c58601f7792c064a9e12e",
+     "21434120bed4413219f624dc04125ba422a9fc9bf4cf1213531b97f1197a3d10",
+     "2efb76d650e55ea77211887e8ebfad1ba419e289fe17ec2db543bdc07553489f",
+     "3a1bbc782cf763ebb988372c60d63ec789b57909acbe755e68d1c1a797f0c90e",
+     "41cd3bef2a845d39dbda78bebee7e5b87d69a22e21a095575be53cd847f55317",
+     "699e0f54294962ee15cdf3aff81cbdfb9f3beb7785b397d8a13b622b8b258251",
+     "6fa5ef81d44ddfaa149ed7c837287537da050272b0127af0449e9c97b2e34d10",
+     "92210232f44599ec0eebe5ab3464064f73a4c0472ecc40b7e6d5c7cc2a7542fe",
+     "9277cff36ca5b733e9a20d5ab6c72728477f11215d44c68fec033bd9bf42a4e4",
+     "ab4ec74f703b4f268742013c3ea0de5c532c1c234f43eebd8b03be6d6407db4c",
+     "b16bc3ef5265807c01f9121eb45f9a06deefe3ad5c459f933b3ce9055f6a9e59",
+     "c8bfa02dcaadfe0d207470ee0ec72146e6c9d9c6344883c941681f48ffd72d73",
+     "cc801abca6532236c7786cb54197dad6b173157af6e4da5b48706e25e2693b9d",
+     "ce9915aa189ff1155a9c63b3fd65127735e7b1c7029cea164fed28e26088df3a",
+     "d2527c1c60390bea5673730609244654bec120c9360071ea1b1669b95302f884",
+     "e0c44e4a0c62d8e14a33bae9858f95877c84eacc88caee8bc9e03a1bec3eb238",
+     "f7719af6a816271e40e3b1744952a2864df20104a172b0cebb711cf4ba1bbb82"
+    ]
+   },
+   {
+    "name": "yamllint",
+    "version": "1.38.0",
+    "published": "2026-01-13T07:47:51Z",
+    "sha256": [
+     "fc394a5b3be980a4062607b8fdddc0843f4fa394152b6da21722f5d59013c220"
+    ]
+   },
+   {
+    "name": "pyyaml",
+    "version": "6.0.4",
+    "published": "2026-11-20T23:37:05Z",
+    "sha256": [
+     "070c22b6f490d6cc30912be9fb9ab1af9c752769b39b53616f6510c3f038ee6a",
+     "0a3a351f04dc124f9357512bdb80ac37cd1750cf1371da33e7cbb96d80ac865f",
+     "0db75f402e99c25239003a499c214a61947b4ef5312af34711d4c63e5c179318",
+     "1088ad740f50c13178dad16fbc2fa1f634c791d42c7009fdb390e38e5b90b788",
+     "12a155bc41509d71a2eb73e2191d9e400c1345ea99ac3d9946c31f40a4c840f8",
+     "131d11bd9b60d705a6388366d77ed67850995a4d2be85fe149785a257c17e531",
+     "132c3c7c37a8e6f334921b05cfea5d26e241d792dcbb4db0462129d25ca53b43",
+     "15c52bb238a15bb4fd7e6342a5ac71d594507667c7fe0e5a5abbc0f6875d1e91",
+     "1631d566655f3af7d6c4a4485267830f6b680d3dc9704b659b3c3f4541b5a3fe",
+     "180ac792c958c2173f6e4467c55ae5f73ab1a9a624ee29fc7095c56d5e3a4055",
+     "18ea9bda247857fc0de05181675dc116b54c1b04ca3db71de5d2108c882823b7",
+     "1d2f08c122727c86f8303bb1dd45159ca1de1f2d68798e671ec46974e321008e",
+     "1db4d51d3c2c9545dd44c614febc4594240754f74b30d8e501415b118347f0d1",
+     "2018fda285d1289527a389e1b4ace1e2d3af410930f949136b55ecb0747744d1",
+     "2c11be5ab4d9f603a598b5ce93a2064ae38087bdf1b384c5397170054cda4e36",
+     "33506a2620f0e7c49858f09cb44e99f144878d03af3d9c10aa136e9a1d103bcd",
+     "34edca7ab64b705ee7c80bf3f9ac609240677db11e83d9317191f483a4b5a433",
+     "3c7129bcee5c88c1450802cc6a95b690ee7c51bfcc7a9b60bbd9549a7a4fcbe6",
+     "41b4669c3a8fd5750e594dff59d3e62d40e321fec467b50449603710ed0a68f3",
+     "45e37dd647db9d67b757444c74060c064ace5fdaa08f42bf4fda3812275d423e",
+     "49e38a95e24738908ea852e61df0abc58d1e4d4f974ccdb2386eaee412bedc67",
+     "4a2a8f27d24d4cdc05aa11df5f4c08e13f30d9e6674809b6a5ddcfcba49a653a",
+     "4a329472db6c8858ebd94f2214a54c8bff8f035a6cc7af1ab39cc1b33a5f0e56",
+     "4d1e8d6e345b4b4424a05a11e699e999e65a88f422f73636f8a0b354bf219ffa",
+     "4d30c2f186612bd2f9f07c08a4c96721af59cfc8da3ec7cb27dfa2834e8bb019",
+     "4d3bbc5e8a84a5a6775adecac786f489510a7159b1c343d6f31426d888cfdd6e",
+     "50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794",
+     "52460c6dd874b22d49fda228fac59da74d7a7b06175ffcc80bfa3ba5389d7f73",
+     "5246a0feaaac497b09c9462aa926280ae02fc8791b0099c0a925ebd7c7f249a6",
+     "54c23934cf166bb2090d73d82b1388aadb1cead5e73885223dcfa4a459a22d43",
+     "573debb9fe3075423d4f823795a678580e597218c25baef178d532b124a25a25",
+     "609e8efaffa5662da16b7d53eef76fc4eedbbe56fce5829b67ba808a6e35d399",
+     "60e9da2772e259307650e03c24f50e3bc2d9fa5ed1ba44c47582e13b0e7708d1",
+     "61eef2f08e977b725f37a8d1663f5a222c6f09207ac0794030d5fca062e7c96e",
+     "622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee",
+     "62c5b5669b05dabf991a705f3a3601f57b65e95121a1d3e3a4ae4446c8632865",
+     "67da066ca12eb60114ea87f2ecbcca622fff0c205c743cc900437127564fabf6",
+     "69380d4bae12aab2a2c9532deff6a2841bc9fda47c333691bd2368b696301768",
+     "6ac167ebebc0c387290406a337b9b5c8c343fa5f7928d5941e45a94b8ba3aa39",
+     "71bb5b87465d88d1dfc577115af6d435bff9b26f2512936f610c26aa55966028",
+     "730788375056c43d3ac15bd894c9cd2fb7a931a38b302f408620c64b3ef176ed",
+     "7335809813ec838d9cd334b1744cda33deb141c9ef23a9c0df371c37980d3851",
+     "78be5a1b05a5d1fd46d0290393e5deeb581fa617585462c1b84f7c6b0cb1e489",
+     "84e97378010f3da8daf673b82d39ed638098d236a1b760d61c0c1348a642bd70",
+     "8708f6ab9c2581ffa05f66dae3206bb0385949650537d7295fc7ab0d6454dd70",
+     "872d2a592289061c1b987e335b3568a2616b474be02bd0608d8f551a385441cd",
+     "88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914",
+     "8e0cd755ce5e9009fd95f9c553e5942478feb8f7dffa19435641fcdc3c20e8ca",
+     "914b19e17814315fbcca52031bf79b68237f3d87a948c584a667b18b468e4df7",
+     "93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0",
+     "93da48af92c84c4236578e330a514ca324362c0bb62894d8d2343363ed57ff03",
+     "9d4211f080920629a90c9e31c51e326fb70cfae38f18d4128b9913c23642bace",
+     "9e7ec9dc75cadd392fd687cc9b8ccf7dd59ada0a991e0d14ae0fad9ecdba00c3",
+     "a266cf55ee5cf63c1803432a61c6386e750e0012ca49d12d26ccb0ffd80b343a",
+     "a3cc63af3d639d1609143711837b926183418260aae89ed95193c07b25b99d33",
+     "a56491babf0d976625807953bd192dd9de973fccb3270e77b1a795b152a26175",
+     "a65339c24f2fb8d4419e06ceec1bda98bdcff727b3b533a81d5af6bb2dd34520",
+     "ab874ebcc5c12c31c859a9e9fe159d688df1f7a099818ef8a35906264a8f5d6b",
+     "b525488d5addf5d59ff4610cd8b1deab9dc97fe0fb3fb74533d7f65e9792bd92",
+     "b9fe0b8c65a1611053eb7fcaa7c022f655b7eebeb0ea034572615453cae6b843",
+     "c0d68d972f6f6417b4e85e9522f3d57bb4fbc924379766ccd87254a31009c1cd",
+     "c24097c0462f66358c99dc83d3e1850e005f6293cfa1df1edb243428da1668bf",
+     "c57e40928738c4a202852759f9e1ee2c7063429a9469ee1ac15651bbf7d69963",
+     "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7",
+     "c680622f85979f2ff59b4ae44c1ecb5566b2f0f0ffe5d0dc8b4bb6a0e916dabb",
+     "d276f23e2371deb5ee68dd252cc9c2402b806b54d8d2cc7efbb6c34c3a78d886",
+     "d58fe9fa2056fed24f055b74d5dc808fa1f5d084c22e4118f0a08253fe677ffd",
+     "e39017e1cef43d03b2ba427f60213e4b36dbc6fb092235fa3de3a510ce064d3c",
+     "e956541cc7a3fff2bb5b17aeb6c5bb42c86c8e6dafb5ebdd41a05e72e702076b",
+     "ed9b957abb12f6ffcd92d5db32fa3ffd4e4a8423d80ddd51b4efa63b42f6a76b",
+     "efe68ed09903cca9ab4117c2b9ea6ee8d369818808945bb5a7fa8009b5630b45",
+     "f1a4a85b419f5cb6470dd4be5f766bc59532f11b9c22c076b58a0348f05dca5f",
+     "f5c410f9e2ffc9286279a46f2e8c107edaf3b1123510af59c828a9c15b23c9db",
+     "f617e4e5c619fef5284335b24e3af3a77ce08dc5c389ff4b25033bb2749032b7"
+    ]
+   },
+   {
+    "name": "pathspec",
+    "version": "1.1.1",
+    "published": "2026-04-27T01:46:07Z",
+    "sha256": [
+     "a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189"
+    ]
+   },
+   {
+    "name": "rumdl",
+    "version": "0.4.2",
+    "published": "2026-12-11T09:20:43Z",
+    "sha256": [
+     "037b965a9f4c1bcedb98e469541c592e1da8138fcc7aa62bac497dc8bb5ec80a",
+     "395a26bcfe84978c3e1d681ebf1c7f17b28a0ee1fb3a349cf8efbd50d6d1e1c5",
+     "470e88071050add8377c9d81946d9dfdc849ee6a3fa6ac582c8c2f63bd2fe54d",
+     "6004a9320466812292e572ab9757af6e2dbc953b93db533cc9023ae797f2113d",
+     "710f648707165036adfbec2173bc15c9991f04ff27e44b983b6ed12828b2f9db",
+     "9b9629c4c31dccc6578a6a3eb250fdb71a26cc48dcc1bbbf29288e199d8dab09",
+     "efc7ebda06cde9ca6c02081923031d69e79a709ba279c386f56584ae14d0d8b4"
+    ]
+   }
+  ]
+ },
+ "go": {
+  "govulncheck": {
+   "module": "golang.org/x/vuln",
+   "package": "golang.org/x/vuln/cmd/govulncheck",
+   "version": "v1.11.0",
+   "published": "2026-12-10T15:22:26Z"
+  }
+ },
+ "rules": {
+  "semgrep-rules": {
+   "repo": "semgrep/semgrep-rules",
+   "commit": "42b26ef1bb1f6335270e25cc27133deb16edd416",
+   "url": "https://codeload.github.com/semgrep/semgrep-rules/tar.gz/42b26ef1bb1f6335270e25cc27133deb16edd416",
+   "sha256": "08059faaef1f7a18441d7629d04f1984da3f54eeb78ff8c02f8b99620dd8bd52",
+   "published": "2026-12-13T07:47:50Z",
+   "license": "Semgrep Rules License v1.0 (uso interno permitido; não redistribuir como serviço)"
+  }
+ }
+}

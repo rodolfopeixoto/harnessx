@@ -114,7 +114,7 @@ def _table_rows(lines, begin, heading, minimum=6):
     if header_index + 1 >= len(lines) or not TABLE_RULE.match(lines[header_index + 1]):
         return None
     header = lines[header_index]
-    intro = "\n".join(l for l in lines[:header_index] if l.strip())[:400]
+    intro = "\n".join(line for line in lines[:header_index] if line.strip())[:400]
     chunks = []
     if intro.strip():
         chunks.append(Chunk(begin + 1, begin + header_index, heading, intro))
@@ -158,7 +158,7 @@ def code(text: str, title: str, suffix: str, limit: int = 1600):
         starts += [i for i, line in enumerate(lines) if i and boundary.match(line)]
     starts.append(len(lines))
     chunks = []
-    for begin, end in zip(starts, starts[1:]):
+    for begin, end in zip(starts, starts[1:], strict=False):
         block = lines[begin:end]
         if not "".join(block).strip():
             continue

@@ -15,6 +15,7 @@ Interface única: `python3 .rogp-orca/tools/rogp_context.py <comando>` ou as fer
 | Receber ou passar uma frente | `handoff check`, `handoff prepare`, `handoff accept` | `handoff_check`, `handoff_accept` |
 | Guardar ou consultar memória | `memory write`, `memory read` | `memory_write`, `memory_read` |
 | Propor consolidação | `memory propose`, `dream run` | `propose_consolidation` |
+| Verificar antes de declarar pronto | `python3 .rogp-orca/tools/verify.py` (portão local) | `run_verification`, `verification_status` |
 
 A busca devolve citações `arquivo:linha` e, para o perfil no hub, `hub:<entidade>@r<revisão>#<claim>`. Abra só o trecho citado. Em projeto com várias entidades, passe `--entity <id>` para incluir a entidade certa. Claims do hub aposentados (`retired`) ou substituídos (`superseded`, ou citados em `supersedes` de outro claim) ficam fora da busca. Para consultá-los, use `search --include-retired`: eles voltam com peso menor que os vigentes.
 
@@ -28,17 +29,18 @@ Sem embeddings instalados, a busca usa só BM25 e avisa. `setup --embeddings on`
 
 ## Automático
 
-O `setup` registra o servidor MCP e os hooks de cada cliente, e instala hooks do Git (post-merge, post-checkout, post-rewrite) que refazem o setup depois de atualizar o kit. `setup --check` lista o que falta e não altera nada.
+O `setup` registra o servidor MCP e os hooks de cada cliente e instala hooks do Git (post-merge, post-checkout, post-rewrite) que refazem o setup depois de atualizar o kit. Ele também prepara o [portão local](LOCAL_GATE.md): ferramentas com versão fixa, hooks `pre-commit` e `pre-push` e configuração padrão de lint onde falta. `setup --check` lista o que falta e não altera nada, incluindo as pendências do portão: projeto sem testes automáticos, `.github/workflows/`, linguagem sem lint, ferramenta ou hook ausente.
 
 - Início de sessão: os hooks injetam orientação curta, o último checkpoint e o estado do medidor.
 - A cada pedido: até três ponteiros `arquivo:linha` relevantes, nunca o conteúdo inteiro.
 - Perto do limite: aviso com a sugestão de registrar checkpoint e compactar.
 - Antes de compactar e ao parar: checkpoint automático com HEAD, diff, comandos de teste e build, e o que deve sobreviver ao resumo.
-- Só contam como evidência comandos que de fato rodam teste ou build: heredoc que grava arquivo, `git commit -m "..."` ou `grep pytest` não contam. Num pipe sem `pipefail` (`pnpm test | tail`), o código de saída é do último comando; o motor grava o código como desconhecido, ou como falha quando a saída mostra uma. Use `set -o pipefail` para registrar o código real.
+- Só contam como evidência comandos que de fato rodam um executor de teste ou build (pytest, unittest, `npm test`, `go test`, `cargo test`, `make test`, scripts de build...), também dentro de `sh -c '...'`. Heredoc ou código inline (`python3 -c`, `node -e`) que só edita arquivo, `git commit -m "..."` e `grep pytest` não contam. Num pipe sem `pipefail` (`pnpm test | tail`), o código de saída é do último comando; o motor grava o código como desconhecido, ou como falha quando a saída mostra uma. Use `set -o pipefail` para registrar o código real.
 - A janela de contexto vem de uma fonte só para `meter`, hooks e checkpoint: `ROGP_CONTEXT_WINDOW`, depois `windows` do `context.json` por modelo ou cliente, depois a maior janela já vista na sessão.
-- O checkpoint publicado sai sem segredos e sem caminhos da máquina: caminhos do projeto ficam relativos à raiz e os de fora viram `$HOME`, `<tmp>` ou `<fora-do-projeto>`.
+- O checkpoint publicado sai sem segredos e sem caminhos da máquina: caminhos do projeto ficam relativos à raiz e os de fora viram `$HOME`, `<tmp>` ou `<fora-do-projeto>`; o usuário do sistema e o nome da máquina (curto e completo) viram `<usuario>` e `<host>`, inclusive em `usuario@host` de ssh, scp e rsync.
 - Os hooks e o MCP acham o motor pela pasta do projeto que o cliente informa (`CLAUDE_PROJECT_DIR`, `GEMINI_PROJECT_DIR`, `PLUGIN_ROOT`) e depois subindo a partir do diretório atual. Sem motor, avisam em stderr e saem com 0.
 - Saídas grandes de comando são salvas em arquivo e substituídas por um ponteiro, onde o cliente permite.
+- Fim do turno com alterações ou commits não enviados que o portão local não aprovou: o hook pede ao agente para rodar `verify.py` e corrigir as falhas antes de declarar pronto. O pedido sai uma vez por estado da árvore e por sessão. Cada rodada do portão entra na evidência do checkpoint (entrada `gate`).
 
 O Codex só executa hooks e MCP do projeto depois que o projeto é marcado como confiável e os hooks são revisados em `/hooks`. O Antigravity carrega o plugin de `.agents/plugins/rogp-context`.
 

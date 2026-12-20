@@ -3,12 +3,17 @@
 Caminhos dentro do projeto ficam relativos à raiz; os de fora viram marcadores
 (`$HOME`, `<tmp>`, `<fora-do-projeto>`), em Linux e macOS. Caminhos de sistema
 (`/usr/bin/python3`, `/dev/null`) não identificam a máquina e ficam como estão.
+O usuário do sistema e o nome da máquina (curto e completo) viram `<usuario>` e
+`<host>`, inclusive em `usuario@host` de ssh, scp, rsync e afins.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+import getpass
 import os
 from pathlib import Path
 import re
+import socket
 import tempfile
 
 SECRET = re.compile(
@@ -20,6 +25,59 @@ PATH = re.compile(r"(?<![\w.~$:/-])/[^\s'\"`;|&<>(),]+")
 TMP = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/var/tmp/")
 HOST = ("/srv/", "/home/", "/Users/", "/opt/", "/mnt/", "/Volumes/", "/root/", "/var/", "/private/",
         "/data/", "/workspace/", "/workspaces/", "/media/", "/nix/store/")
+
+
+# Nomes genéricos demais para mascarar como palavra solta (ainda saem em usuario@host).
+COMMON = {"root", "user", "admin", "ubuntu", "runner", "app", "dev", "test", "localhost", "localdomain", "local"}
+# usuario@host em forma remota: depois de ssh/scp/rsync/sftp/mosh/git, seguido de ":", ou com host IPv4.
+REMOTE = re.compile(r"(?<![\w.@/-])([A-Za-z_][\w.-]*)@([A-Za-z0-9][\w.-]*[A-Za-z0-9]|\d{1,3}(?:\.\d{1,3}){3})(?=(:)|[\s'\"`;|&)]|$)")
+TOOLS = re.compile(r"\b(ssh|scp|rsync|sftp|mosh|ssh-copy-id)\b")
+IPV4 = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
+
+
+@lru_cache(maxsize=1)
+def identity():
+    """Usuário atual e nomes da máquina (curto e completo); getfqdn pode consultar o DNS, uma vez só."""
+    users, hosts = set(), set()
+    for getter in (getpass.getuser, lambda: os.environ.get("USER"), lambda: os.environ.get("LOGNAME")):
+        try:
+            value = getter()
+        except (OSError, KeyError):
+            value = None
+        if value:
+            users.add(value)
+    for getter in (socket.gethostname, socket.getfqdn, lambda: os.environ.get("HOSTNAME")):
+        try:
+            value = getter()
+        except OSError:
+            value = None
+        if value:
+            hosts.update({value, value.split(".")[0]})
+    return frozenset(users), frozenset(hosts)
+
+
+def scrub_identity(text: str, users=None, hosts=None) -> str:
+    """Mascara usuário e máquina: `usuario@host` remoto e as palavras soltas conhecidas."""
+    if users is None or hosts is None:
+        found_users, found_hosts = identity()
+        users = found_users if users is None else users
+        hosts = found_hosts if hosts is None else hosts
+    users = {u for u in users if u and len(u) >= 2} - {"<usuario>"}
+    hosts = {h for h in hosts if h and len(h) >= 2}
+    text = text or ""
+    remote = bool(TOOLS.search(text))
+
+    def pair(match):
+        user, host, colon = match.group(1), match.group(2), match.group(3)
+        if remote or colon or IPV4.fullmatch(host) or user in users or host in hosts or host.split(".")[0] in hosts:
+            return "<usuario>@<host>"
+        return match.group(0)
+
+    text = REMOTE.sub(pair, text)
+    for marker, names in (("<host>", hosts), ("<usuario>", users)):
+        for name in sorted(names - COMMON, key=len, reverse=True):
+            text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", marker, text)
+    return text
 
 
 def redact(text: str) -> str:
@@ -63,7 +121,7 @@ def scrub_paths(text: str, root=None, home=None, tmp=None) -> str:
 def clean(value, **where):
     """Aplica caminhos e segredos em textos, listas e dicionários (antes de serializar)."""
     if isinstance(value, str):
-        return redact(scrub_paths(value, **where))
+        return redact(scrub_identity(scrub_paths(value, **where)))
     if isinstance(value, list):
         return [clean(item, **where) for item in value]
     if isinstance(value, dict):
