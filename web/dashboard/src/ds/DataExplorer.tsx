@@ -104,6 +104,7 @@ export function DataExplorer<T extends Record<string, unknown>>({
         <tbody>
           {pageRows.map((row, idx) => (
             <tr
+              // biome-ignore lint/suspicious/noArrayIndexKey: generic rows carry no id; rows are stateless (no inputs), so a positional key cannot leak state between rows.
               key={idx}
               data-testid="data-explorer-row"
               onClick={onInspect ? () => onInspect(row) : undefined}
@@ -135,7 +136,7 @@ export function DataExplorer<T extends Record<string, unknown>>({
             marginTop: tokens.space(3),
           }}
         >
-          <button
+          <button type="button"
             data-testid="data-explorer-prev"
             disabled={safePage === 0}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
@@ -143,7 +144,7 @@ export function DataExplorer<T extends Record<string, unknown>>({
             ‹
           </button>
           <span data-testid="data-explorer-page">{safePage + 1}/{totalPages}</span>
-          <button
+          <button type="button"
             data-testid="data-explorer-next"
             disabled={safePage >= totalPages - 1}
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}

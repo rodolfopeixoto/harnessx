@@ -16,7 +16,8 @@ export function useFetched<T>(fn: () => Promise<T>, deps: unknown[] = []): Statu
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  },
+  // biome-ignore lint/correctness/useExhaustiveDependencies: callers own the dependency list (`deps`); `fn` is a fresh closure each render, so listing it would refetch on every render.
+  deps);
   return s;
 }

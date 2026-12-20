@@ -69,6 +69,32 @@ function riskTone(risk: string) {
   }
 }
 
+const catalogColumns: Column<Capability>[] = [
+  { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
+  { id: "status", header: "STATUS", render: (r) => <Badge tone={statusTone(r.status)} dot>{r.status}</Badge> },
+  { id: "source", header: "SOURCE", render: (r) => r.source ?? "—" },
+  { id: "version", header: "VERSION", render: (r) => r.version ?? "—" },
+  { id: "desc", header: "DESCRIPTION", render: (r) => r.description ?? "—" },
+];
+
+const mcpColumns: Column<McpServer>[] = [
+  { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
+  { id: "source", header: "SOURCE", render: (r) => r.source },
+  { id: "transport", header: "TRANSPORT", render: (r) => <Badge tone="info">{r.transport}</Badge> },
+  { id: "risk", header: "RISK", render: (r) => <Badge tone={riskTone(r.risk)} dot>{r.risk}</Badge> },
+  { id: "path", header: "PATH", render: (r) => <PathCell path={r.config_path} testId="mcp-path-cell" /> },
+];
+
+const hookColumns: Column<Hook>[] = [
+  { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
+  { id: "event", header: "EVENT", render: (r) => <Badge tone="info">{r.event}</Badge> },
+  { id: "source", header: "SOURCE", render: (r) => r.source },
+  { id: "scope", header: "SCOPE", render: (r) => r.scope },
+  { id: "status", header: "STATUS", render: (r) => <Badge tone={r.status === "enabled" ? "success" : "neutral"} dot>{r.status}</Badge> },
+  { id: "risk", header: "RISK", render: (r) => <Badge tone={riskTone(r.risk)} dot>{r.risk}</Badge> },
+  { id: "path", header: "PATH", render: (r) => <PathCell path={r.config_path} testId="hook-path-cell" /> },
+];
+
 export function CatalogPage() {
   const [kinds, setKinds] = useState<string[]>([]);
   const [items, setItems] = useState<Capability[]>([]);
@@ -86,31 +112,6 @@ export function CatalogPage() {
     })();
   }, []);
 
-  const catalogColumns: Column<Capability>[] = [
-    { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
-    { id: "status", header: "STATUS", render: (r) => <Badge tone={statusTone(r.status)} dot>{r.status}</Badge> },
-    { id: "source", header: "SOURCE", render: (r) => r.source ?? "—" },
-    { id: "version", header: "VERSION", render: (r) => r.version ?? "—" },
-    { id: "desc", header: "DESCRIPTION", render: (r) => r.description ?? "—" },
-  ];
-
-  const mcpColumns: Column<McpServer>[] = [
-    { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
-    { id: "source", header: "SOURCE", render: (r) => r.source },
-    { id: "transport", header: "TRANSPORT", render: (r) => <Badge tone="info">{r.transport}</Badge> },
-    { id: "risk", header: "RISK", render: (r) => <Badge tone={riskTone(r.risk)} dot>{r.risk}</Badge> },
-    { id: "path", header: "PATH", render: (r) => <PathCell path={r.config_path} testId="mcp-path-cell" /> },
-  ];
-
-  const hookColumns: Column<Hook>[] = [
-    { id: "name", header: "NAME", render: (r) => <strong>{r.name}</strong> },
-    { id: "event", header: "EVENT", render: (r) => <Badge tone="info">{r.event}</Badge> },
-    { id: "source", header: "SOURCE", render: (r) => r.source },
-    { id: "scope", header: "SCOPE", render: (r) => r.scope },
-    { id: "status", header: "STATUS", render: (r) => <Badge tone={r.status === "enabled" ? "success" : "neutral"} dot>{r.status}</Badge> },
-    { id: "risk", header: "RISK", render: (r) => <Badge tone={riskTone(r.risk)} dot>{r.risk}</Badge> },
-    { id: "path", header: "PATH", render: (r) => <PathCell path={r.config_path} testId="hook-path-cell" /> },
-  ];
 
   const tabs: Tab[] = useMemo(() => {
     const presentKinds = kinds.length > 0 ? kinds : Object.keys(KIND_LABELS);

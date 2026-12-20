@@ -38,7 +38,7 @@ export function Shell({ title, nav, rightSlot, children }: Props) {
           gap: tokens.space(3),
         }}
       >
-        <strong>{title}</strong>
+        <h1 style={{ margin: 0, fontSize: "inherit", fontWeight: 700 }}>{title}</h1>
         <nav style={{ display: "flex", flexWrap: "wrap", gap: tokens.space(2), flex: 1, minWidth: 0 }}>
           {nav.map((n) => (
             <NavLink

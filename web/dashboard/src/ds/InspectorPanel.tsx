@@ -57,7 +57,7 @@ export function InspectorPanel({ title, subtitle, tabs, body, footer, onClose }:
           <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
           {subtitle && <p style={{ margin: 0, fontSize: 12, color: tokens.color.textMuted }}>{subtitle}</p>}
         </div>
-        <button
+        <button type="button"
           aria-label={strings.close}
           data-testid="inspector-close"
           onClick={onClose}

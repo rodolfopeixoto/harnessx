@@ -63,6 +63,18 @@ export type InstallRow = {
   installed: boolean;
 };
 
+export type RunSummary = {
+  id: string;
+  stage: string;
+  agent?: string;
+  status: string;
+  latency_ms?: number;
+  estimated_cost_usd?: number;
+};
+export type SensorResult = { ID: string; Sensor: string; Status: string; DurationMs: number; OutputPath?: string };
+export type DesignPage = { id: string; path: string; title: string; components?: string[]; interactions?: string[] };
+export type RoadmapPhase = { name: string; goal: string; features?: string[] };
+
 export const api = {
   health: () => get<{ ok: boolean; root: string; time: string }>("/api/health"),
   runtime: () =>
@@ -74,8 +86,8 @@ export const api = {
   secretsNames: () => get<Record<string, string[]>>("/api/secrets/names"),
   sessions: (limit = 100) => get<Session[]>(`/api/sessions?limit=${limit}`),
   session: (id: string) =>
-    get<{ session_id: string; runs: any[] }>(`/api/sessions/${encodeURIComponent(id)}`),
-  run: (id: string) => get<{ run_id: string; sensors: any[] }>(`/api/runs/${encodeURIComponent(id)}`),
+    get<{ session_id: string; runs: RunSummary[] }>(`/api/sessions/${encodeURIComponent(id)}`),
+  run: (id: string) => get<{ run_id: string; sensors: SensorResult[] }>(`/api/runs/${encodeURIComponent(id)}`),
   sensors: () => get<SensorRow[]>("/api/sensors"),
   agents: () => get<{ agent_id: string; score: number; last_certified: string }[]>("/api/agents"),
   memory: () =>
@@ -84,9 +96,9 @@ export const api = {
     ),
   cost: () => get<Cost>("/api/cost"),
   logs: (tail = 100) => get<{ lines: string[] }>(`/api/logs?tail=${tail}`),
-  profile: () => get<any>("/api/profile"),
-  design: () => get<any>("/api/design"),
-  roadmap: () => get<any>("/api/roadmap"),
-  toggles: () => get<any>("/api/toggles"),
-  features: () => get<any>("/api/features"),
+  profile: () => get<unknown>("/api/profile"),
+  design: () => get<{ source?: string; pages?: DesignPage[]; components?: unknown[] }>("/api/design"),
+  roadmap: () => get<{ phases?: RoadmapPhase[] }>("/api/roadmap"),
+  toggles: () => get<Record<string, unknown>>("/api/toggles"),
+  features: () => get<Record<string, unknown>>("/api/features"),
 };

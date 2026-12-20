@@ -56,4 +56,26 @@ describe("CommandPalette", () => {
     fireEvent.change(screen.getByTestId("palette-input"), { target: { value: "xyz" } });
     await waitFor(() => expect(screen.getByTestId("palette-empty")).toBeInTheDocument());
   });
+
+  it("closes when the backdrop is clicked", () => {
+    render(
+      <MemoryRouter>
+        <CommandPalette />
+      </MemoryRouter>,
+    );
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    fireEvent.click(screen.getByRole("button", { name: /close command palette/i }));
+    expect(screen.queryByTestId("palette")).not.toBeInTheDocument();
+  });
+
+  it("keeps the palette open when clicking inside the panel", () => {
+    render(
+      <MemoryRouter>
+        <CommandPalette />
+      </MemoryRouter>,
+    );
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    fireEvent.click(screen.getByTestId("palette-input"));
+    expect(screen.getByTestId("palette")).toBeInTheDocument();
+  });
 });

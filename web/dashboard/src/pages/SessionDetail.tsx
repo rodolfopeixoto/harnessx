@@ -23,7 +23,7 @@ export function SessionDetailPage() {
           </tr>
         </thead>
         <tbody>
-          {runs.map((r: any) => (
+          {runs.map((r) => (
             <tr key={r.id}>
               <td>
                 <Link to={`/runs/${r.id}`}>{r.id.slice(0, 12)}…</Link>

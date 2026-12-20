@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Request, type Response } from "@playwright/test";
+import { test, expect, type Request, type Response } from "@playwright/test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
@@ -82,20 +82,20 @@ async function runFeature(browser: import("@playwright/test").Browser, feature: 
   const start = Date.now();
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
   const page = await context.newPage();
-  const consoleErrors: Result["console_errors"] = [];
-  const networkErrors: Result["network_errors"] = [];
+  const consoleErrors: NonNullable<Result["console_errors"]> = [];
+  const networkErrors: NonNullable<Result["network_errors"]> = [];
 
   page.on("console", (msg) => {
     if (msg.type() === "error") {
-      consoleErrors!.push({ feature_id: feature.id, viewport: viewport.name, severity: SEVERITY_ERROR, message: msg.text() });
+      consoleErrors.push({ feature_id: feature.id, viewport: viewport.name, severity: SEVERITY_ERROR, message: msg.text() });
     }
   });
   page.on("requestfailed", (req: Request) => {
-    networkErrors!.push({ feature_id: feature.id, viewport: viewport.name, url: req.url(), status: 0, method: req.method() });
+    networkErrors.push({ feature_id: feature.id, viewport: viewport.name, url: req.url(), status: 0, method: req.method() });
   });
   page.on("response", (res: Response) => {
     if (res.status() >= 400) {
-      networkErrors!.push({ feature_id: feature.id, viewport: viewport.name, url: res.url(), status: res.status(), method: res.request().method() });
+      networkErrors.push({ feature_id: feature.id, viewport: viewport.name, url: res.url(), status: res.status(), method: res.request().method() });
     }
   });
 
@@ -144,9 +144,9 @@ async function runFeature(browser: import("@playwright/test").Browser, feature: 
       status = STATUS_LAYOUT_COLLAPSED;
       reason = `body width ${dim.bodyWidth} > viewport ${dim.viewportWidth}`;
     }
-    if (consoleErrors!.length) {
+    if (consoleErrors.length) {
       status = STATUS_CONSOLE_ERROR;
-      reason = `${consoleErrors!.length} console errors`;
+      reason = `${consoleErrors.length} console errors`;
     }
     screenshot = path.join("current", "screenshots", `${feature.id}-${viewport.name}.png`);
     await page.screenshot({ path: path.join(AUDIT_OUT, screenshot), fullPage: true });
@@ -164,8 +164,8 @@ async function runFeature(browser: import("@playwright/test").Browser, feature: 
     url_final: page.url(),
     http_status: httpStatus,
     screenshot,
-    console_errors: consoleErrors!.length ? consoleErrors : undefined,
-    network_errors: networkErrors!.length ? networkErrors : undefined,
+    console_errors: consoleErrors.length ? consoleErrors : undefined,
+    network_errors: networkErrors.length ? networkErrors : undefined,
     missing_selectors: missing.length ? missing : undefined,
     layout,
     duration_ms: Date.now() - start,

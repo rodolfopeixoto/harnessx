@@ -10,7 +10,7 @@ export function RoadmapPage() {
     return <PanelState state={{ kind: "empty", message: "no roadmap yet (run `harness design-to-product`)" }} />;
   return (
     <Panel title="MVP roadmap">
-      {phases.map((p: any) => (
+      {phases.map((p) => (
         <article key={p.name} style={{ marginBottom: "1rem" }}>
           <h3>{p.name}</h3>
           <p>{p.goal}</p>

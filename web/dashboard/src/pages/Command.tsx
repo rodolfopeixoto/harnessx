@@ -53,8 +53,8 @@ export function CommandPage() {
           <MetricCard testId="command-risk-card" label="Risk" value="medium" hint="touches backend + frontend" tone="warning" />
         </div>
         <div data-testid="command-actions" style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button data-testid="command-plan-action" onClick={plan} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid #4338CA", color: "#4338CA", background: "white", cursor: "pointer" }}>Plan only</button>
-          <button data-testid="command-start-action" onClick={start} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid #4338CA", color: "white", background: "#4338CA", cursor: "pointer" }}>Start run</button>
+          <button type="button" data-testid="command-plan-action" onClick={plan} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid #4338CA", color: "#4338CA", background: "white", cursor: "pointer" }}>Plan only</button>
+          <button type="button" data-testid="command-start-action" onClick={start} style={{ padding: "8px 14px", borderRadius: 6, border: "1px solid #4338CA", color: "white", background: "#4338CA", cursor: "pointer" }}>Start run</button>
         </div>
       </Card>
 
