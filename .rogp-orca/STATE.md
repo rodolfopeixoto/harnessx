@@ -4,7 +4,7 @@ Levantamento de 2026-12-20, feito no GitHub (`gh pr list`, `gh issue list`, `gh 
 
 ## Checkpoint ativo
 
-- [state/adocao-kit-contexto.md](state/adocao-kit-contexto.md): adoção do kit de contexto do rogp-templates em `.rogp-orca/`, branch `chore/rogp-context-kit`.
+- [state/adocao-kit-contexto-r2.md](state/adocao-kit-contexto-r2.md): adoção do kit de contexto do rogp-templates em `.rogp-orca/`, branch `chore/rogp-context-kit`.
 
 ## Frentes abertas
 
