@@ -1,0 +1,82 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex SessionStart; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex UserPromptSubmit; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PreCompact; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PostCompact; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex Stop; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex SubagentStop; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" hook codex PostToolUse; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

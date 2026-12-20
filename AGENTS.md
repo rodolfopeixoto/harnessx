@@ -1,6 +1,6 @@
 # AGENTS.md — Guidance for AI agents working on HarnessX
 
-Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. If this checkout has a local `STATE.md`, use it to identify work already in progress on this host.
+Start with the [implementation plan](HARNESSX-MASTER-PLAN.md) for project context. Open workstreams, their latest evidence and next action live in [.rogp-orca/STATE.md](.rogp-orca/STATE.md).
 
 This file is the operational version of `CLAUDE.md`. Read it once per
 session and apply the rules below before touching code.
@@ -53,6 +53,29 @@ session and apply the rules below before touching code.
 5. `make ci` green locally. `make e2e-all` for any CLI surface change.
 6. Open the PR against `develop`. Fill the template completely.
 7. Address review comments before pushing more commits.
+
+## Context kit (`.rogp-orca/`)
+
+The repository versions the rogp-templates context kit under `.rogp-orca/`.
+It indexes this repo locally (SQLite FTS + local embeddings, index kept
+outside Git) and is registered for Claude Code, Codex, Gemini CLI and
+Antigravity through `.mcp.json`, `.claude/settings.json`, `.codex/`,
+`.gemini/settings.json` and `.agents/plugins/rogp-context/`.
+
+- Search with the context engine before opening files; see
+  [its manual](.rogp-orca/procedures/CONTEXT_ENGINE.md):
+  `python3 .rogp-orca/tools/rogp_context.py search "<question>"`.
+- Project tasks: `python3 .rogp-orca/tools/rogp_context.py tasks`, then
+  `pack <task> --goal "..."` (e.g. `validar-ci-local`, `adicionar-sensor`).
+- Glossary, scope and map: `.rogp-orca/GLOSSARY.md`,
+  `.rogp-orca/docs/CONTEXT.md`, `.rogp-orca/docs/MAP.md`.
+- Before switching sessions, record a checkpoint with evidence
+  (`checkpoint --id <id> ...`) and run `handoff check <id>` when resuming.
+- The kit's `pack`, `memory` and `checkpoint` serve the agent working on
+  this repo. They are unrelated to HarnessX's own `internal/context`,
+  `.harness/memory/` and `harness loop` checkpoints.
+- First run on a machine: `python3 .rogp-orca/tools/rogp_context.py setup`
+  (installs Git hooks, embeddings and the index; `setup --check` lists gaps).
 
 ## Available subsystems
 

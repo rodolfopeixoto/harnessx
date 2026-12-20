@@ -31,7 +31,13 @@ docs/youtube/
 docs/marketing/
 docs/canal/
 docs/roteiros/
-.claude/
+# Claude Code: only the shared project settings (rogp-context MCP + hooks)
+# are versioned; local settings and session data stay out.
+.claude/*
+!.claude/settings.json
 .harness/config/active.yaml
 .harness/runs/
 .harness/sessions/
+
+# rogp context kit: bytecode from its Python tools
+.rogp-orca/**/__pycache__/

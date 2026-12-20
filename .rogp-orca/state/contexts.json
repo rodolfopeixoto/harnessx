@@ -1,0 +1,51 @@
+{
+  "resources": {
+    "termos": {
+      "read": [
+        "knowledge/DISCUSS_GLOSSARY.md",
+        "GLOSSARY.md"
+      ]
+    },
+    "entrevistar": {
+      "read": [
+        "procedures/INTERVIEW.md"
+      ]
+    },
+    "preparar-sessao": {
+      "read": [
+        "procedures/SESSION_BRIEF.md"
+      ]
+    },
+    "revisar-impacto": {
+      "read": [
+        "procedures/IMPACT_REVIEW.md"
+      ]
+    }
+  },
+  "tasks": {
+    "debater-glossario": [
+      "termos"
+    ],
+    "entrevistar": [
+      "entrevistar"
+    ],
+    "preparar-sessao": [
+      "preparar-sessao"
+    ],
+    "revisar-impacto": [
+      "revisar-impacto"
+    ],
+    "prepare-session": [
+      "preparar-sessao"
+    ],
+    "discuss-glossary": [
+      "termos"
+    ],
+    "interview": [
+      "entrevistar"
+    ],
+    "review-impact": [
+      "revisar-impacto"
+    ]
+  }
+}

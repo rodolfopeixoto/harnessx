@@ -1,0 +1,92 @@
+{
+  "profile": "base",
+  "resources": {
+    "retomar-frente": {
+      "read": [
+        "procedures/CONTEXT_ENGINE.md#retomar-frente",
+        "procedures/SESSION_BRIEF.md"
+      ]
+    },
+    "registrar-decisao": {
+      "read": [
+        "procedures/CONTEXT_ENGINE.md#registrar-decisao",
+        "decisions/ADR_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/"
+      ]
+    },
+    "consolidar-memoria": {
+      "read": [
+        "procedures/CONTEXT_ENGINE.md#consolidar-memoria",
+        "knowledge/LESSON_TEMPLATE.md"
+      ],
+      "index": [
+        "knowledge/"
+      ]
+    }
+  },
+  "tasks": {
+    "debater-glossario": {
+      "description": "Discutir e fixar termos do domínio no glossário.",
+      "resources": [
+        "termos"
+      ],
+      "queries": [
+        "termo definição glossário"
+      ]
+    },
+    "entrevistar": {
+      "description": "Entrevistar o responsável para levantar objetivo, restrições e critério de aceite.",
+      "resources": [
+        "entrevistar"
+      ],
+      "queries": []
+    },
+    "preparar-sessao": {
+      "description": "Preparar o brief de uma sessão nova ou de um handoff.",
+      "resources": [
+        "preparar-sessao"
+      ],
+      "queries": [
+        "checkpoint próxima ação"
+      ]
+    },
+    "revisar-impacto": {
+      "description": "Revisar o impacto de uma mudança antes de executá-la.",
+      "resources": [
+        "revisar-impacto"
+      ],
+      "queries": [
+        "decisão dependência impacto"
+      ]
+    },
+    "retomar-frente": {
+      "description": "Retomar ou receber uma frente checando frescor, evidência e aceite do checkpoint.",
+      "resources": [
+        "retomar-frente"
+      ],
+      "queries": [
+        "checkpoint próxima ação verificação"
+      ]
+    },
+    "registrar-decisao": {
+      "description": "Registrar uma decisão técnica como ADR citando as anteriores.",
+      "resources": [
+        "registrar-decisao"
+      ],
+      "queries": [
+        "decisão arquitetura"
+      ]
+    },
+    "consolidar-memoria": {
+      "description": "Consolidar sessões em lições, termos e correções propostas para revisão.",
+      "resources": [
+        "consolidar-memoria"
+      ],
+      "queries": [
+        "lição correção aprendizado"
+      ]
+    }
+  }
+}

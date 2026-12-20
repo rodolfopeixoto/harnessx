@@ -1,0 +1,21 @@
+# CONTEXT-004 Uma interface (CLI + MCP) e hooks por cliente
+
+- **Data e estado:** 2026-12-20 · proposto.
+- **Contexto e alternativas:** os quatro clientes leem instruções e falam MCP de formas diferentes, e só parte deles tem os mesmos eventos. Alternativas:
+  - um plugin por cliente, com lógica duplicada;
+  - só instruções em AGENTS.md, sem automação, de modo que nada acontece se o agente esquecer.
+- **Decisão e justificativa:**
+  - **Interface:** um único ponto de entrada, `python3 .rogp-orca/tools/rogp_context.py`. Ele atende pessoas (subcomandos), hooks (`hook <cliente> <evento>`) e MCP stdio (`mcp`), sempre com a mesma lógica.
+  - **Registro nos clientes:** o `setup` registra o servidor e os hooks sem apagar configuração alheia. As entradas do kit são reconhecidas pelo texto `rogp_context.py`, e o TOML do Codex recebe um bloco gerenciado.
+    - Claude Code: `.mcp.json`, `enabledMcpjsonServers` e hooks em `.claude/settings.json`.
+    - Codex: `.codex/config.toml` e `.codex/hooks.json`.
+    - Gemini CLI: `.gemini/settings.json`, com tempos em ms.
+    - Antigravity: plugin de workspace `.agents/plugins/rogp-context`. O MCP desse cliente só existe global ou em plugin.
+  - **Lançador:** o comando localiza a worktree por `git rev-parse --show-toplevel`. As reservas são `PLUGIN_ROOT` e `CLAUDE_PROJECT_DIR`. Assim funciona de qualquer subpasta e em cada worktree.
+  - **Equivalentes onde falta evento:**
+    - Antigravity não tem compactação: o limiar é checado no `PreInvocation`.
+    - Codex e Gemini não usam a saída do `PreCompact`: o resumo é reinjetado no `SessionStart` ou no primeiro pedido seguinte.
+  - **Falha segura:** um hook nunca derruba o cliente. Diante de erro, devolve a resposta neutra do protocolo e registra em `hooks.log`.
+  - **Escopo local:** em consumidores com o kit fora do Git, os hooks do Claude vão para `.claude/settings.local.json`. Arquivos rastreados nunca são alterados e viram aviso. Os arquivos criados entram em `.git/info/exclude`.
+- **Consequências:** o Codex exige que o projeto seja confiável e que os hooks sejam revisados em `/hooks`. O Gemini exige pasta confiável. O Claude pede aprovação do servidor de projeto, exceto quando `enabledMcpjsonServers` já o lista. Essas aprovações são do usuário e ficam documentadas em `procedures/CONTEXT_ENGINE.md`.
+- **Condições para revisão:** mudança de formato de hooks em qualquer cliente, coberta pelos testes de contrato em `tests/test_context_engine.py`.

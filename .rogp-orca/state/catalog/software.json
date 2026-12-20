@@ -1,0 +1,87 @@
+{
+  "profile": "software",
+  "resources": {
+    "corrigir-defeito": {
+      "read": [
+        "procedures/TASKS_SOFTWARE.md#corrigir-defeito",
+        "briefs/SOFTWARE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "implementar-mudanca": {
+      "read": [
+        "procedures/TASKS_SOFTWARE.md#implementar-mudanca",
+        "briefs/SOFTWARE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "revisar-pr": {
+      "read": [
+        "procedures/TASKS_SOFTWARE.md#revisar-pr",
+        "briefs/SOFTWARE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    },
+    "atualizar-dependencia": {
+      "read": [
+        "procedures/TASKS_SOFTWARE.md#atualizar-dependencia",
+        "briefs/SOFTWARE_TEMPLATE.md"
+      ],
+      "index": [
+        "decisions/",
+        "knowledge/"
+      ]
+    }
+  },
+  "tasks": {
+    "corrigir-defeito": {
+      "description": "Corrigir um defeito reproduzido com teste que falha antes e passa depois.",
+      "resources": [
+        "corrigir-defeito"
+      ],
+      "queries": [
+        "defeito reproduzido teste regressão",
+        "comportamento esperado"
+      ]
+    },
+    "implementar-mudanca": {
+      "description": "Implementar uma mudança de comportamento com critério de aceite e testes.",
+      "resources": [
+        "implementar-mudanca"
+      ],
+      "queries": [
+        "critério de aceite",
+        "decisão arquitetura módulo"
+      ]
+    },
+    "revisar-pr": {
+      "description": "Revisar um pull request contra o objetivo, os testes e as decisões do projeto.",
+      "resources": [
+        "revisar-pr"
+      ],
+      "queries": [
+        "decisão arquitetura",
+        "convenções revisão"
+      ]
+    },
+    "atualizar-dependencia": {
+      "description": "Atualizar uma dependência com changelog lido e testes verdes.",
+      "resources": [
+        "atualizar-dependencia"
+      ],
+      "queries": [
+        "dependência versão",
+        "quebra compatibilidade"
+      ]
+    }
+  }
+}

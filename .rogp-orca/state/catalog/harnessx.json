@@ -1,0 +1,123 @@
+{
+  "profile": "harnessx",
+  "resources": {
+    "validar-ci-local": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#validar-ci-local",
+        "CONTRIBUTING.md#Local setup",
+        ".github/PULL_REQUEST_TEMPLATE.md"
+      ],
+      "tools": [
+        "Makefile",
+        "scripts/tests/run-all.sh",
+        "scripts/coverage-gate.sh"
+      ]
+    },
+    "adicionar-sensor": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#adicionar-sensor",
+        "docs/sensors.md#Custom sensors",
+        "CONTRIBUTING.md#Adding a new sensor"
+      ],
+      "index": [
+        "docs/"
+      ]
+    },
+    "adicionar-adaptador-agente": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#adicionar-adaptador-agente",
+        "docs/agents.md#Certification",
+        "docs/agents.md#Adding a new CLI",
+        "templates/agents/claude.yaml"
+      ]
+    },
+    "alterar-comando-cli": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#alterar-comando-cli",
+        "docs/spec-driven-development.md#Sections (spec §8)"
+      ],
+      "index": [
+        "docs/specs/"
+      ]
+    },
+    "alterar-dashboard": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#alterar-dashboard",
+        "docs/dashboard.md#REST surface",
+        "docs/dashboard.md#Security"
+      ]
+    },
+    "publicar-release": {
+      "read": [
+        "procedures/TASKS_HARNESSX.md#publicar-release",
+        "CONTRIBUTING.md#Releases (local-only)"
+      ],
+      "tools": [
+        "scripts/gen-brew-formula.sh",
+        "scripts/install.sh"
+      ]
+    }
+  },
+  "tasks": {
+    "validar-ci-local": {
+      "description": "Rodar o CI local completo (make ci) e registrar a evidência no PR, já que não há GitHub Actions.",
+      "resources": [
+        "validar-ci-local"
+      ],
+      "queries": [
+        "make ci local CI pre-push gate",
+        "coverage gate e2e phase scripts"
+      ]
+    },
+    "adicionar-sensor": {
+      "description": "Adicionar um sensor determinístico (universal ou de rule pack) com testes e documentação.",
+      "resources": [
+        "adicionar-sensor"
+      ],
+      "queries": [
+        "sensor catalog rule pack AppliesTo",
+        "ShellSensor OptionalTool"
+      ]
+    },
+    "adicionar-adaptador-agente": {
+      "description": "Suportar uma nova CLI de agente pelo contrato de adaptador e certificá-la até passed.",
+      "resources": [
+        "adicionar-adaptador-agente"
+      ],
+      "queries": [
+        "agent adapter YAML failure_detection output",
+        "agent certify router fallback"
+      ]
+    },
+    "alterar-comando-cli": {
+      "description": "Criar ou mudar um comando da CLI harness com spec, i18n, teste de interface e e2e.",
+      "resources": [
+        "alterar-comando-cli"
+      ],
+      "queries": [
+        "cobra command i18n.T constants",
+        "e2e phase script CLI surface"
+      ]
+    },
+    "alterar-dashboard": {
+      "description": "Mudar a API REST local ou a SPA React do dashboard embutido no binário.",
+      "resources": [
+        "alterar-dashboard"
+      ],
+      "queries": [
+        "dashboard REST handler envelope",
+        "React SPA React Query vitest"
+      ]
+    },
+    "publicar-release": {
+      "description": "Cortar uma release local com make cd, somas SHA-256, CHANGELOG e fórmula Homebrew.",
+      "resources": [
+        "publicar-release"
+      ],
+      "queries": [
+        "make release dist sha256 binary budget",
+        "Homebrew formula gen-brew-formula"
+      ]
+    }
+  }
+}
