@@ -66,13 +66,13 @@ make dashboard-test               # Vitest smoke
 
 | Hook         | What |
 |--------------|------|
-| `pre-commit` | `gofmt -l` + `go vet` against staged files (sub-3 s). |
+| `pre-commit` | local gate on staged files (lint, secrets) + `gofmt -l` + `go vet`. |
 | `commit-msg` | Conventional Commits regex. |
-| `pre-push`   | `make ci` (full vet + tests + every phase e2e). Blocks the push if red. |
+| `pre-push`   | full local gate (`python3 .rogp-orca/tools/verify.py --stage pre-push`) + spec gate. Blocks the push if red. |
 
-Bypass an emergency push: `HARNESS_SKIP_CI=1 git push`. Don't make it a
-habit — `main` and `develop` branches reject unverified pushes via the
-remote's branch protection, not just the hook.
+The local gate has no bypass: never use `--no-verify`. Its steps and the
+way to dismiss a false positive are in
+`.rogp-orca/procedures/LOCAL_GATE.md`.
 
 ### Branch protection (GitHub repo admins)
 
@@ -118,7 +118,7 @@ Open the PR against `develop` unless the change is a `hotfix/*` or
 [Conventional Commits](https://www.conventionalcommits.org/) only.
 Examples:
 
-```
+```text
 feat(agents): add ruby-lsp adapter
 fix(sensors): rewrite forbidden-commands regex without negative lookahead
 docs(architecture): document hardening pass 9
@@ -149,7 +149,7 @@ The `pre-commit-privatecheck.sh` guardrail (installed by
 If you must commit something the guardrail flags (e.g. a genuine doc
 that legitimately mentions one of those strings), audit-bypass with:
 
-```
+```text
 HARNESS_ALLOW_PRIVATE=1 git commit ...
 ```
 
@@ -160,7 +160,8 @@ Reviewers will ask why on the PR.
 Local CI/spec-gate hooks are the contract. Skipping them is possible
 but audited.
 
-- `HARNESS_SKIP_CI=1` — skips `make ci` in `pre-push`.
+- `HARNESS_SKIP_CI=1` — no longer skips anything: the local gate in
+  `pre-push` has no bypass. The flag is still audited if set.
 - `HARNESS_SKIP_SPEC_GATE=1` — skips the spec-gate in `pre-push`.
 
 Either flag **without** `HARNESS_BYPASS_REASON` is blocked by
@@ -169,7 +170,7 @@ Either flag **without** `HARNESS_BYPASS_REASON` is blocked by
 (e.g. production hotfix), export a documented reason:
 
 ```sh
-HARNESS_SKIP_CI=1 \
+HARNESS_SKIP_SPEC_GATE=1 \
 HARNESS_BYPASS_REASON="hotfix #123 — outage rollback" \
 git push
 ```
@@ -209,7 +210,8 @@ security constraint, performance tradeoff, external system quirk, or
 temporary workaround. Don't restate code.
 
 **Clean Architecture** — `domain` imports nothing. `app` imports `domain`
-+ interfaces. `adapters` implement those interfaces. Tests substitute
+
+- interfaces. `adapters` implement those interfaces. Tests substitute
 fakes at the seam.
 
 **Tests** — at the interface seam, not behind a private function.

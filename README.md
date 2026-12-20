@@ -262,9 +262,9 @@ make tutorial-replay    # deterministic walk
 
 Then branch from `develop`, open a PR with the
 [pull request template](.github/PULL_REQUEST_TEMPLATE.md). The
-`pre-push` hook (installed by `make install-hooks`) runs `make ci`
-before every push. Escape hatch: `HARNESS_SKIP_CI=1 git push` —
-documented hotfixes only.
+`pre-push` hook (installed by `make install-hooks` or
+`python3 .rogp-orca/tools/verify.py setup`) runs the full local gate
+before every push, with no bypass.
 
 ### Reporting issues
 
