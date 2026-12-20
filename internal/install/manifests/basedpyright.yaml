@@ -6,6 +6,6 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: npm_global
-    args: { package: basedpyright }
+    args: {package: basedpyright}
   - kind: pip_user
-    args: { package: basedpyright }
+    args: {package: basedpyright}

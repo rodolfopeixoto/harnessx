@@ -6,8 +6,8 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: elixir }
+    platform: {os: [darwin]}
+    args: {package: elixir}
   - kind: apt
-    platform: { os: [linux] }
-    args: { package: elixir }
+    platform: {os: [linux]}
+    args: {package: elixir}

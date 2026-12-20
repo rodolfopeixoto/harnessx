@@ -6,9 +6,9 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: antigravity-cli }
+    platform: {os: [darwin]}
+    args: {package: antigravity-cli}
   - kind: npm_global
-    args: { package: "@google/antigravity-cli" }
+    args: {package: "@google/antigravity-cli"}
   - kind: pip_user
-    args: { package: antigravity-cli }
+    args: {package: antigravity-cli}

@@ -28,4 +28,4 @@ post_steps:
 
 lint_command: "cargo clippy --all-targets -- -D warnings"
 test_command: "cargo test"
-run_command:  "cargo run"
+run_command: "cargo run"

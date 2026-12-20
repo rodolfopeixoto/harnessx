@@ -6,5 +6,5 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: swiftlint }
+    platform: {os: [darwin]}
+    args: {package: swiftlint}

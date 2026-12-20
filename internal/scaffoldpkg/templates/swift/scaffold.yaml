@@ -19,4 +19,4 @@ files:
 
 lint_command: "swift-format lint -r Sources"
 test_command: "swift test"
-run_command:  "swift run"
+run_command: "swift run"

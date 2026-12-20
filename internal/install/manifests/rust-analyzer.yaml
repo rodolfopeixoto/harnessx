@@ -6,8 +6,8 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: rust-analyzer }
+    platform: {os: [darwin]}
+    args: {package: rust-analyzer}
   - kind: pacman
-    platform: { os: [linux] }
-    args: { package: rust-analyzer }
+    platform: {os: [linux]}
+    args: {package: rust-analyzer}

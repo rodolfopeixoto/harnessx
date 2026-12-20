@@ -1,6 +1,6 @@
 id: fake-real
 name: HarnessX deterministic fake agent
-description: Local-only adapter used by P31+ execution tests. Reads stdin prompt, writes files described by `create <path> with content: <text>` lines, emits a Claude-shaped JSON envelope.
+description: 'Local-only adapter used by P31+ execution tests. Reads stdin prompt, writes files described by `create <path> with content: <text>` lines, emits a Claude-shaped JSON envelope.'
 command:
   binary: harness-fake-agent
   check: harness-fake-agent --help

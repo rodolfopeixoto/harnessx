@@ -6,14 +6,14 @@ probe:
   version_args: ["version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: rclone }
+    platform: {os: [darwin]}
+    args: {package: rclone}
   - kind: apt
-    platform: { os: [linux] }
-    args: { package: rclone }
+    platform: {os: [linux]}
+    args: {package: rclone}
   - kind: dnf
-    platform: { os: [linux] }
-    args: { package: rclone }
+    platform: {os: [linux]}
+    args: {package: rclone}
   - kind: pacman
-    platform: { os: [linux] }
-    args: { package: rclone }
+    platform: {os: [linux]}
+    args: {package: rclone}

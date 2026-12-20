@@ -24,4 +24,4 @@ files:
 
 lint_command: "mix format --check-formatted"
 test_command: "mix test"
-run_command:  "mix run --no-halt"
+run_command: "mix run --no-halt"

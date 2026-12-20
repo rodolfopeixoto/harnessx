@@ -6,7 +6,7 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: codex }
+    platform: {os: [darwin]}
+    args: {package: codex}
   - kind: npm_global
-    args: { package: "@openai/codex" }
+    args: {package: "@openai/codex"}

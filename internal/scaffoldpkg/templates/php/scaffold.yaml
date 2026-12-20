@@ -24,4 +24,4 @@ files:
 
 lint_command: "vendor/bin/phpstan analyse"
 test_command: "vendor/bin/phpunit"
-run_command:  "php -r 'require_once \"vendor/autoload.php\"; echo App\\App::greeting();'"
+run_command: "php -r 'require_once \"vendor/autoload.php\"; echo App\\App::greeting();'"

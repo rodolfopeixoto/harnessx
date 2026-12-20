@@ -6,7 +6,7 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: php-cs-fixer }
+    platform: {os: [darwin]}
+    args: {package: php-cs-fixer}
   - kind: composer_global
-    args: { package: friendsofphp/php-cs-fixer }
+    args: {package: friendsofphp/php-cs-fixer}

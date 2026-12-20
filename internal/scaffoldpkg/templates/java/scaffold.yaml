@@ -19,4 +19,4 @@ files:
 
 lint_command: "mvn -q -DskipTests verify"
 test_command: "mvn -q test"
-run_command:  "mvn -q exec:java -Dexec.mainClass=App"
+run_command: "mvn -q exec:java -Dexec.mainClass=App"
