@@ -77,6 +77,19 @@ formatters:
     - gofmt
 """
 
+RUBOCOP = """\
+# Padrão do portão local ROGP (decisions/GATE-003-ruby-gerenciado.md). Edite à vontade: o kit não sobrescreve.
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  # Só os departamentos de defeito e segurança; estilo, layout, métricas e nomes ficam com o projeto.
+  DisabledByDefault: true
+Lint:
+  Enabled: true
+Security:
+  Enabled: true
+"""
+
 # arquivo na raiz → (linguagem, conteúdo, verificação de config existente em detect.Project)
 FILES = {
     "ruff.toml": ("python", RUFF, "ruff_config"),
@@ -84,4 +97,5 @@ FILES = {
     ".rumdl.toml": ("markdown", RUMDL, "markdown_config"),
     "biome.json": ("javascript", BIOME, "js_lint_config"),
     ".golangci.yml": ("go", GOLANGCI, "golangci_config"),
+    ".rubocop.yml": ("ruby", RUBOCOP, "rubocop_config"),
 }

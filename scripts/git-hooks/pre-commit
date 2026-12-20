@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # >>> rogp-gate >>>
 r=$(git rev-parse --show-toplevel) || exit 1
-if [ -f "$r/.rogp-orca/tools/verify.py" ]; then python3 "$r/.rogp-orca/tools/verify.py" --stage pre-commit || exit 1; else echo "rogp-gate: AVISO: .rogp-orca/tools/verify.py ausente nesta worktree; portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2; fi
+if [ -f "$r/.rogp-orca/tools/verify.py" ]; then
+  python3 "$r/.rogp-orca/tools/verify.py" --stage pre-commit || exit 1
+elif [ -e "$r/.rogp-orca" ] || [ -n "$(git -C "$r" ls-files -- ".rogp-orca/tools/verify.py" ".rogp-orca/tools/local_gate" | head -n 1)" ]; then
+  echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas .rogp-orca/tools/verify.py não existe. Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2
+  exit 1
+else
+  echo "rogp-gate: AVISO: .rogp-orca/tools/verify.py ausente nesta worktree (branch anterior ao kit); portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2
+fi
 # <<< rogp-gate <<<
 # Lightweight pre-commit gate — runs `make vet` + `gofmt` against staged
 # Go files so common breakage is caught before the heavier pre-push hook

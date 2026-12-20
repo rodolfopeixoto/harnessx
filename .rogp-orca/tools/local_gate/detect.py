@@ -228,6 +228,18 @@ class Project:
     def gem(self, name):
         return bool(re.search(rf"""gem\s+['"]{re.escape(name)}['"]""", self.gemfile))
 
+    def terraform_required_version(self):
+        """Valores de `required_version` dos blocos terraform {} do projeto."""
+        found = []
+        for name in self.files_of("terraform"):
+            text = self._read(name)
+            found += re.findall(r'(?m)^\s*required_version\s*=\s*"([^"]+)"', text)
+        return sorted(set(found))
+
+    def rubocop_config(self):
+        """Config do RuboCop, ou um linter no Gemfile: aí vale o padrão dele, não o do kit."""
+        return self.exists(".rubocop.yml", ".standard.yml") or self.gem("rubocop") or self.gem("standard")
+
     def yamllint_config(self):
         return self.exists(".yamllint", ".yamllint.yaml", ".yamllint.yml")
 

@@ -100,7 +100,8 @@ def dispatch(args):
         return report["exit"]
     if args.command == "plan":
         gate_plan = planning.build(args.stage)
-        rows = [{"id": s.id, "phase": s.phase, "label": s.label, "command": s.describe(), "cwd": s.cwd,
+        rows = [{"id": s.id, "phase": s.phase, "label": s.label, "command": s.describe(),
+                 "argv": list(s.argv) if s.argv else None, "cwd": s.cwd,
                  "origin": s.origin, "tools": list(s.tools)} for s in gate_plan.ordered()]
         if args.json:
             print(json.dumps({"stage": args.stage, "project": gate_plan.project.summary(), "steps": rows,
@@ -123,7 +124,7 @@ def dispatch(args):
         _print_report(report, args.json)
         return 1 if report["pending"] else 0
     if args.command == "tools":
-        names = (sorted([*tools.LOCK["binaries"], "venv", "rules", *tools.LOCK["go"]]) if args.all
+        names = (sorted([*tools.LOCK["binaries"], "venv", "rules", "ruby", *tools.LOCK["go"]]) if args.all
                  else provision.needed_tools(Project()))
         if args.action == "list":
             print("\n".join(tools.describe()))

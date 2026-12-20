@@ -72,7 +72,7 @@ def _builtin(step, project):
     if name == "ruby_syntax":
         failures = []
         for name_ in step.files:
-            code, output = _run_capture(["ruby", "-wc", name_])
+            code, output = _run_capture([*(step.argv or ["ruby", "-wc"]), name_], extra_env=step.env)
             if code or "warning" in output:
                 failures.append(output.strip())
         return int(bool(failures)), "\n".join(failures) or f"{len(step.files)} arquivo(s) Ruby com sintaxe válida"
@@ -225,8 +225,19 @@ def _sast(step, project):
     return _run_capture(argv, cwd=folder)
 
 
+# O osv-scanner segue e sai com o código dos outros ecossistemas quando falta a base de um deles.
+MISSING_DB = re.compile(r"could not load db for (\S+) ecosystem|no offline version of the OSV database", re.I)
+
+
+def _osv_missing(output):
+    """Ecossistemas cujos lockfiles ficaram sem auditoria por falta da base offline."""
+    found = {match.group(1) or "?" for match in MISSING_DB.finditer(output)}
+    return sorted(found - {"?"}) or sorted(found)
+
+
 def _osv():
-    """Base de vulnerabilidades local: baixa quando tem mais de 24 h, senão usa o cache (offline)."""
+    """Base de vulnerabilidades local: baixa quando tem mais de 24 h ou falta a de algum ecossistema presente;
+    senão usa o cache (offline). Lockfile sem auditoria reprova o passo, qualquer que seja o código de saída."""
     database = tools.osv_db_dir()
     zips = list(database.rglob("all.zip"))
     age = time.time() - min(p.stat().st_mtime for p in zips) if zips else None
@@ -237,19 +248,31 @@ def _osv():
         base += ["--config", str(config)]
     extra = {"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": str(database)}
     target = [str(env.ROOT)]
+
+    def scan(download):
+        return _run_capture(base + (["--download-offline-databases"] if download else []) + target, extra_env=extra)
+
     note = ""
     if age is None or age > 24 * 3600:
-        code, output = _run_capture(base + ["--download-offline-databases", *target], extra_env=extra)
-        if code in (0, 1, 128):
-            return (0 if code == 128 else code), output
-        if not zips:
-            return code, output + "\nBase de vulnerabilidades indisponível: sem rede e sem cache em " + str(database)
-        note = (f"\nAviso: base de vulnerabilidades não atualizada (sem rede?); usando cache de "
-                f"{int(age // 3600)} h em {database}.")
-    code, output = _run_capture(base + target, extra_env=extra)
-    if code not in (0, 1, 128):
-        # Ecossistema novo sem base no cache: tenta baixar.
-        code, output = _run_capture(base + ["--download-offline-databases", *target], extra_env=extra)
+        # Baixa (ou atualiza) as bases de todos os ecossistemas presentes antes de valer o resultado.
+        code, output = scan(True)
+        if code not in (0, 1, 128) or _osv_missing(output):
+            if not zips:
+                return (code or 1), (output + "\nBase de vulnerabilidades indisponível: sem rede e sem cache em "
+                                     + str(database))
+            note = (f"\nAviso: base de vulnerabilidades não atualizada (sem rede?); usando cache de "
+                    f"{int(age // 3600)} h em {database}.")
+            code, output = scan(False)
+    else:
+        code, output = scan(False)
+        if code not in (0, 1, 128) or _osv_missing(output):
+            # Ecossistema novo (ex.: Gemfile.lock num projeto que só tinha npm): baixa a base que falta.
+            code, output = scan(True)
+    missing = _osv_missing(output)
+    if missing:
+        return (code if code not in (0, 128) else 1), (
+            output + note + "\nLockfiles sem auditoria: falta a base offline de " + ", ".join(missing)
+            + f" em {database} e o download falhou (sem rede?). O passo reprova até a base ser baixada.")
     return (0 if code == 128 else code), output + note
 
 

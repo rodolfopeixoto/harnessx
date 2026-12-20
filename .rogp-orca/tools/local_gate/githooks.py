@@ -27,24 +27,29 @@ def block(name):
     traces = [f'"$r/{env.support_rel()}"'] if env.support_rel() else []
     kit_here = " || ".join([*(f"[ -e {t} ]" for t in traces),
                             f'[ -n "$(git -C "$r" ls-files -- "{tools}/verify.py" "{tools}/local_gate" | head -n 1)" ]'])
-    missing = (f'if {kit_here}; then '
-               f'echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas {tools}/verify.py não existe. '
-               f'Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2; {{fail}}; '
-               f'else echo "rogp-gate: AVISO: {tools}/verify.py ausente nesta worktree (branch anterior ao kit); '
-               f'portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2; fi')
+    # Sem verify.py: `elif` (não `else if`, que o shellcheck reprova com SC1075 nos hooks versionados).
+    def absent(fail):
+        return (f'elif {kit_here}; then\n'
+                f'  echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas {tools}/verify.py não existe. '
+                f'Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2\n'
+                f'  {fail}\n'
+                f'else\n'
+                f'  echo "rogp-gate: AVISO: {tools}/verify.py ausente nesta worktree (branch anterior ao kit); '
+                f'portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2\n'
+                f'fi\n')
     if name == "pre-commit":
         body = (f'r=$(git rev-parse --show-toplevel) || exit 1\n'
-                f'if [ -f {verify} ]; then python3 {verify} --stage pre-commit || exit 1; '
-                f'else {missing.format(fail="exit 1")}; fi\n')
+                f'if [ -f {verify} ]; then\n'
+                f'  python3 {verify} --stage pre-commit || exit 1\n'
+                + absent("exit 1"))
     elif name == "pre-push":
-        cleanup = 'rm -f "$rogp_refs"; exit 1'
         body = ('rogp_refs=$(mktemp) || exit 1\n'
                 'cat > "$rogp_refs"\n'
-                f'r=$(git rev-parse --show-toplevel) || {{ rm -f "$rogp_refs"; exit 1; }}\n'
+                'r=$(git rev-parse --show-toplevel) || { rm -f "$rogp_refs"; exit 1; }\n'
                 f'if [ -f {verify} ]; then\n'
                 f'  python3 {verify} --stage pre-push --remote "$1" < "$rogp_refs" || {{ rm -f "$rogp_refs"; exit 1; }}\n'
-                f'else {missing.format(fail=cleanup)}; fi\n'
-                'exec < "$rogp_refs"\n'
+                + absent('rm -f "$rogp_refs"; exit 1')
+                + 'exec < "$rogp_refs"\n'
                 'rm -f "$rogp_refs"\n')
     else:
         raise ValueError(name)
@@ -79,7 +84,15 @@ def install(check=False):
         base = env.ROOT / configured
         for name in HOOKS:
             path = base / name
-            if not path.is_file() or block(name) not in path.read_text(encoding="utf-8"):
+            text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if block(name) in text:
+                continue
+            if START in text:
+                # Bloco de uma versão anterior do kit (ex.: com `else if`, que o shellcheck reprova).
+                pending.append(f"core.hooksPath={configured}: o bloco rogp-gate de {configured}/{name} é de uma "
+                               f"versão anterior do kit; substitua-o pelo bloco atual (o kit não altera hooks "
+                               f"versionados)")
+            else:
                 pending.append(f"core.hooksPath={configured}: acrescente o bloco rogp-gate logo após o `#!` de "
                                f"{configured}/{name} (o kit não altera hooks versionados)")
         if pending:
@@ -92,7 +105,8 @@ def install(check=False):
         if current == wanted and path.stat().st_mode & 0o111:
             continue
         if check:
-            pending.append(f"Hook Git do portão ausente ou desatualizado: {name}")
+            state = "desatualizado (bloco de versão anterior do kit)" if START in current else "ausente"
+            pending.append(f"Hook Git do portão {state}: {name}")
             continue
         folder.mkdir(parents=True, exist_ok=True)
         path.write_text(wanted, encoding="utf-8")

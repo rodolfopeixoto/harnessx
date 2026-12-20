@@ -1,0 +1,10 @@
+# Padrão do portão local ROGP (decisions/GATE-003-ruby-gerenciado.md). Edite à vontade: o kit não sobrescreve.
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  # Só os departamentos de defeito e segurança; estilo, layout, métricas e nomes ficam com o projeto.
+  DisabledByDefault: true
+Lint:
+  Enabled: true
+Security:
+  Enabled: true

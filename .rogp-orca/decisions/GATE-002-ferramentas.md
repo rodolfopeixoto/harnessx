@@ -39,12 +39,12 @@
   - **Instalação:** fica em `~/.cache/rogp-gate`, por máquina. Um binário só fica executável depois de conferido o sha256. O venv instala só wheels, com `--no-deps` e `--require-hashes`.
   - **Regras do opengrep:** o semgrep-rules usa a Semgrep Rules License v1.0, que permite uso interno. O kit baixa as regras no setup e não as redistribui. O formato é o mesmo, e o opengrep carrega todas as regras de segurança do commit fixado sem erro.
   - **Base do osv-scanner:** é atualizada quando tem mais de 24 h e há rede. Sem rede, o portão usa o cache e avisa a idade.
-  - **Ferramentas do projeto primeiro:** ESLint, mypy, pyright, RuboCop e clippy vêm do projeto. O kit não instala linguagens (Go, Rust, Ruby, Node) nem dependências de terceiros no projeto.
+  - **Ferramentas do projeto primeiro:** ESLint, mypy, pyright, RuboCop e clippy vêm do projeto. O kit não instala linguagens (Go, Rust, Node) nem dependências de terceiros no projeto. A exceção é o Ruby, que o portão instala no próprio cache, nunca no projeto, só para o lint (GATE-003).
 
 - **Consequências:**
   - A primeira instalação baixa cerca de 500 MB por máquina. Depois, o portão roda sem rede, salvo a atualização diária da base do osv-scanner e o govulncheck, que avisa e segue quando está offline.
   - Plataformas fora do lock (Windows e Linux 32 bits) recebem pendência explícita.
-  - Ruby sem RuboCop no Gemfile gera pendência. Até lá, o portão confere só a sintaxe com `ruby -wc`.
+  - Ruby sem RuboCop no Gemfile, ou máquina sem Ruby, usa o Ruby e o RuboCop fixados pelo portão. Terraform sem binário no sistema usa o OpenTofu fixado ([GATE-003](GATE-003-ruby-gerenciado.md)).
 
 - **Condições para revisão:**
   - `lock_gate_tools.py --check` acusa versões novas elegíveis: revisar mensalmente.

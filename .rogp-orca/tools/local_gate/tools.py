@@ -3,11 +3,13 @@
 Tudo fica por máquina em `~/.cache/rogp-gate` (ou `ROGP_GATE_HOME`), compartilhado
 entre projetos e worktrees, igual ao ambiente de embeddings do motor de contexto:
 
-- binários (gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, biome)
+- binários (gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, tofu, biome)
   baixados das releases fixadas e conferidos pelo sha256 antes de ficarem executáveis;
 - ruff, yamllint e rumdl num venv próprio, instalados com `--require-hashes --no-deps
   --only-binary=:all:`;
 - govulncheck por `go install módulo@versão` (o Go confere o checksum no sumdb);
+- Ruby portátil (jdx/ruby no Linux, rv-ruby no macOS) e RuboCop com as dependências, todos conferidos pelo sha256,
+  para lint de Ruby em máquina sem Ruby do sistema (GATE-003);
 - regras de segurança do semgrep-rules (formato aceito pelo opengrep) de um commit fixo, conferido pelo sha256;
 - a base de vulnerabilidades do osv-scanner, que é dado e não ferramenta: é
   atualizada quando há rede e usada do cache quando não há.
@@ -28,11 +30,16 @@ import sys
 import tarfile
 import urllib.request
 
+from . import gitenv
+
 LOCK = json.loads(Path(__file__).with_name("tools-lock.json").read_text(encoding="utf-8"))
 # Só o bloco Python: trocar um binário ou as regras não reinstala o venv.
 LOCK_DIGEST = hashlib.sha256(json.dumps(LOCK["python"], sort_keys=True).encode()).hexdigest()[:16]
 PYTHON_MIN = tuple(int(x) for x in LOCK["python"]["python_min"].split("."))
 VENV_TOOLS = ("ruff", "yamllint", "rumdl")
+RUBY = LOCK["ruby"]
+# Ruby e gems juntos: qualquer mudança no bloco instala de novo num diretório novo.
+RUBY_DIGEST = hashlib.sha256(json.dumps(RUBY, sort_keys=True).encode()).hexdigest()[:16]
 # Diretórios do semgrep-rules usados por linguagem detectada.
 RULE_DIRS = {
     "python": ["python"], "javascript": ["javascript"], "typescript": ["typescript", "javascript"],
@@ -317,9 +324,127 @@ def install_go_tool(name, log=print):
     return target
 
 
+# ------------------------------------------------------------------ Ruby gerenciado (runtime + RuboCop)
+def ruby_dir() -> Path:
+    return home() / "ruby" / f"{RUBY['version']}-{RUBY_DIGEST}"
+
+
+def ruby_root() -> Path:
+    entry = RUBY["platforms"].get(platform_key()) or {}
+    return ruby_dir() / (entry.get("root") or "ruby")
+
+
+def gem_home() -> Path:
+    return ruby_dir() / "gems"
+
+
+def ruby_env():
+    """Ambiente do Ruby gerenciado: só as gems fixadas, sem herdar opções do Ruby do usuário."""
+    # GEM_PATH explícito: as gems fixadas e as que vêm com o Ruby (json, prism, racc), nunca as do usuário.
+    abi = ".".join(RUBY["version"].split(".")[:2]) + ".0"
+    bundled = ruby_root() / "lib" / "ruby" / "gems" / abi
+    return {"GEM_HOME": str(gem_home()), "GEM_PATH": os.pathsep.join([str(gem_home()), str(bundled)]), "RUBYOPT": "", "RUBYLIB": "",
+            "BUNDLE_GEMFILE": ""}
+
+
+def rubocop_argv():
+    return [str(ruby_root() / "bin" / "ruby"), str(gem_home() / "bin" / "rubocop")]
+
+
+def ruby_ok():
+    try:
+        entry = RUBY["platforms"].get(platform_key())
+        data = json.loads((ruby_dir() / ".complete").read_text())
+    except (ToolError, OSError, ValueError):
+        return False
+    return bool(entry) and data.get("sha256") == entry["sha256"] and (ruby_root() / "bin" / "ruby").is_file()
+
+
+def _offline(what, error):
+    return ToolError(f"{what} não instalado: {error}. Sem rede e sem cache em {ruby_dir()}; conecte a máquina e rode "
+                     "`verify.py tools install` (depois disso o lint de Ruby roda offline)")
+
+
+def _extract(archive_path, folder):
+    with tarfile.open(archive_path) as archive:
+        if hasattr(tarfile, "data_filter"):
+            archive.extractall(folder, filter="data")
+            return
+        for member in archive.getmembers():
+            target = (folder / member.name).resolve()
+            if not str(target).startswith(str(folder.resolve()) + os.sep) or member.isdev():
+                raise ToolError(f"caminho inseguro no pacote do Ruby: {member.name}")
+            if member.issym() and not str((target.parent / member.linkname).resolve()).startswith(
+                    str(folder.resolve()) + os.sep):
+                raise ToolError(f"link inseguro no pacote do Ruby: {member.name}")
+        archive.extractall(folder)  # noqa: S202 — membros conferidos acima (Python sem tarfile.data_filter)
+
+
+def install_ruby(log=print):
+    """Ruby portátil + RuboCop, cada arquivo conferido pelo sha256 do lock. Sem root, só em home()."""
+    if ruby_ok():
+        return ruby_dir()
+    entry = RUBY["platforms"].get(platform_key())
+    if not entry:
+        raise ToolError(f"Ruby {RUBY['version']} sem pacote para {platform_key()}")
+    folder = ruby_dir()
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+    try:
+        archive_path = _download(entry["url"], entry["sha256"], folder.parent / Path(entry["url"]).name, log)
+    except ToolError as error:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise _offline(f"Ruby {RUBY['version']}", error) from error
+    try:
+        _extract(archive_path, folder)
+    finally:
+        archive_path.unlink(missing_ok=True)
+    # Sem bibliotecas estáticas, cabeçalhos e documentação: o portão não compila extensões (só gems puras).
+    for extra in [*(ruby_root() / "lib").glob("*.a"), ruby_root() / "include", ruby_root() / "share"]:
+        if extra.is_dir() and not extra.is_symlink():
+            shutil.rmtree(extra)
+        elif extra.exists() or extra.is_symlink():
+            extra.unlink()
+    ruby = ruby_root() / "bin" / "ruby"
+    if not ruby.is_file():
+        raise ToolError(f"pacote do Ruby sem {entry.get('root')}/bin/ruby")
+    downloads = folder / "gem-downloads"
+    gems = []
+    try:
+        for gem in RUBY["gems"]:
+            name = f"{gem['name']}-{gem['version']}.gem"
+            gems.append(_download(f"https://rubygems.org/downloads/{name}", gem["sha256"], downloads / name, log))
+    except ToolError as error:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise _offline("RuboCop", error) from error
+    log(f"Instalando RuboCop {next(g['version'] for g in RUBY['gems'] if g['name'] == 'rubocop')} no Ruby gerenciado")
+    # Sem GIT_* do hook nem opções do Ruby do usuário: só o Ruby e as gems fixadas.
+    command_env = {**gitenv.clean(), **ruby_env()}
+
+    def run(argv, what):
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, env=command_env, cwd=str(folder))
+        except OSError as error:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise ToolError(f"{what}: {error}") from error
+        if result.returncode:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise ToolError(f"{what}: " + (result.stderr.strip() or result.stdout.strip())[-500:])
+        return result
+
+    run([str(ruby), str(ruby.with_name("gem")), "install", "--local", "--ignore-dependencies", "--no-document",
+         "--install-dir", str(gem_home()), "--bindir", str(gem_home() / "bin"), *map(str, gems)], "gem install falhou")
+    shutil.rmtree(downloads, ignore_errors=True)
+    check = run([*rubocop_argv(), "--version"], "RuboCop instalado não executa")
+    (folder / ".complete").write_text(json.dumps({"sha256": entry["sha256"], "rubocop": check.stdout.strip()}) + "\n")
+    return folder
+
+
 # ------------------------------------------------------------------ base do osv-scanner
 def osv_db_dir() -> Path:
-    path = home() / "osv-db"
+    # ROGP_GATE_OSV_DB: outra pasta para a base (testes do kit simulam um ecossistema ainda sem base).
+    path = Path(os.environ["ROGP_GATE_OSV_DB"]) if os.environ.get("ROGP_GATE_OSV_DB") else home() / "osv-db"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -335,6 +460,8 @@ def status(names):
             result[name] = venv_ok()
         elif name == "rules":
             result[name] = rules_ok()
+        elif name == "ruby":
+            result[name] = ruby_ok()
         elif name in LOCK["go"]:
             result[name] = go_tool_path(name).is_file()
         else:
@@ -355,6 +482,8 @@ def ensure(names, log=print):
                 install_venv(log)
             elif name == "rules":
                 install_rules(log)
+            elif name == "ruby":
+                install_ruby(log)
             else:
                 install_go_tool(name, log)
         except (ToolError, OSError, tarfile.TarError, KeyError) as error:
@@ -369,12 +498,14 @@ def path(name) -> str:
         return str(venv_bin(name))
     if name in LOCK["go"]:
         return str(go_tool_path(name))
+    if name == "ruby":
+        return str(ruby_root() / "bin" / "ruby")
     raise KeyError(name)
 
 
 def provider(name):
     """Qual item instalável fornece a ferramenta (para mensagens e ensure)."""
-    if name in LOCK["binaries"] or name in LOCK["go"]:
+    if name in LOCK["binaries"] or name in LOCK["go"] or name == "ruby":
         return name
     if name in VENV_TOOLS:
         return "venv"
@@ -385,5 +516,7 @@ def describe():
     rows = [f"{name} {spec['version']}" for name, spec in LOCK["binaries"].items()]
     rows += [f"{p['name']} {p['version']}" for p in LOCK["python"]["packages"]]
     rows += [f"{name} {spec['version']}" for name, spec in LOCK["go"].items()]
+    rows += [f"ruby {RUBY['version']} (jdx/ruby no Linux, rv-ruby no macOS)"]
+    rows += [f"{g['name']} {g['version']}" for g in RUBY["gems"]]
     rows += [f"semgrep-rules {LOCK['rules']['semgrep-rules']['commit'][:12]}"]
     return rows

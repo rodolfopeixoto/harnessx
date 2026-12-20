@@ -20,9 +20,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+import json
 import re
+import shutil
+import subprocess
 
-from . import defaults, env, tools
+from . import defaults, env, gitenv, tools
 from .detect import Project
 
 PHASES = ("deps", "tests", "lint", "types", "security", "advisory")
@@ -318,15 +321,7 @@ def lint_steps(plan, files=None):
                       ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]))
         plan.add(Step("lint:rust-fmt", "lint", "cargo fmt --check", ["cargo", "fmt", "--check"]))
     if "ruby" not in covered and pick("ruby"):
-        if project.gem("rubocop") and not staged:
-            plan.add(Step("lint:ruby", "lint", "rubocop", ["bundle", "exec", "rubocop"], origin="projeto"))
-        elif project.gem("standard") and not staged:
-            plan.add(Step("lint:ruby", "lint", "standardrb", ["bundle", "exec", "standardrb"], origin="projeto"))
-        else:
-            if not (project.gem("rubocop") or project.gem("standard")):
-                plan.pending.append("Ruby sem RuboCop: adicione `gem \"rubocop\", require: false` ao grupo de "
-                                    "desenvolvimento do Gemfile; até lá só a sintaxe (`ruby -wc`) é verificada")
-            plan.add(Step("lint:ruby-sintaxe", "lint", "ruby -wc", builtin="ruby_syntax", files=pick("ruby")))
+        ruby_steps(plan, pick("ruby"), staged)
     if "shell" not in covered and pick("shell"):
         argv = [tools.path("shellcheck")]
         if not project.exists(".shellcheckrc"):
@@ -347,11 +342,91 @@ def lint_steps(plan, files=None):
                        *config_flag(project, Project.markdown_config, ".rumdl.toml", "--config")],
                       tools=("venv",), files=pick("markdown")))
     if "terraform" not in covered and pick("terraform") and not staged:
-        plan.add(Step("lint:terraform", "lint", "terraform fmt -check", ["terraform", "fmt", "-check", "-recursive"]))
+        terraform_steps(plan)
     if staged and pick("docker"):
         plan.add(Step("lint:dockerfile", "lint", "hadolint (Dockerfile)",
                       [tools.path("hadolint"), "--failure-threshold", "warning"], tools=("hadolint",),
                       files=pick("docker")))
+
+
+def ruby_steps(plan, files, staged):
+    """Ruby do projeto quando há linter no Gemfile e `bundle` no PATH; senão o Ruby e o RuboCop do portão (GATE-003)."""
+    project = plan.project
+    own = "rubocop" if project.gem("rubocop") else "standardrb" if project.gem("standard") else None
+    if own and shutil.which("bundle"):
+        if staged:
+            # Commit rápido: sintaxe com o Ruby do projeto; o linter do Gemfile roda no pre-push e no full.
+            plan.add(Step("lint:ruby-sintaxe", "lint", "ruby -wc (Ruby do projeto)", ["ruby", "-wc"],
+                          builtin="ruby_syntax", files=files, origin="projeto"))
+        else:
+            plan.add(Step("lint:ruby", "lint", own, ["bundle", "exec", own], origin="projeto"))
+        return
+    if own and not staged:
+        plan.notes.append(f"Gemfile com {own}, mas sem `bundle` no PATH: o lint de Ruby usa o Ruby e o RuboCop "
+                          "fixados pelo portão")
+    managed = tools.ruby_env()
+    plan.add(Step("lint:ruby-sintaxe", "lint", f"ruby -wc (Ruby {tools.RUBY['version']} do portão)",
+                  [tools.path("ruby"), "-wc"], builtin="ruby_syntax", files=files, tools=("ruby",), env=managed))
+    plan.add(Step("lint:ruby", "lint", "rubocop (Ruby do portão)",
+                  [*tools.rubocop_argv(), "--force-exclusion", "--cache", "false", "--format", "emacs",
+                   *config_flag(project, Project.rubocop_config, ".rubocop.yml", "--config")],
+                  files=files, tools=("ruby",), env=managed))
+
+
+def version_satisfies(version, constraints):
+    """Restrições no formato do Terraform e do RubyGems ('>= 1.5, < 2.0', '~> 1.6.0', '1.7.0')."""
+    def parts(text):
+        return tuple(int(p) for p in re.findall(r"\d+", text.split("-")[0])[:4])
+
+    current = parts(version)
+    for clause in (c.strip() for c in constraints.split(",") if c.strip()):
+        match = re.match(r"^(~>|>=|<=|!=|=|>|<)?\s*v?(\S+)$", clause)
+        if not match:
+            return False
+        operator, target = match.group(1) or "=", parts(match.group(2))
+        size = max(len(current), len(target))
+        a, b = current + (0,) * (size - len(current)), target + (0,) * (size - len(target))
+        if operator == "~>":
+            prefix = target[:max(len(target) - 1, 1)]
+            ok = a >= b and current[:len(prefix)] == prefix
+        else:
+            ok = {"=": a == b, "!=": a != b, ">=": a >= b, ">": a > b, "<=": a <= b, "<": a < b}[operator]
+        if not ok:
+            return False
+    return True
+
+
+def _installed_terraform(name):
+    """Versão do `terraform` ou `tofu` do PATH, ou None."""
+    found = shutil.which(name)
+    if not found:
+        return None, None
+    try:
+        result = subprocess.run([found, "version", "-json"], capture_output=True, text=True, timeout=30,
+                                env={**gitenv.clean(), "CHECKPOINT_DISABLE": "1"})
+        return found, json.loads(result.stdout).get("terraform_version")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return found, None
+
+
+def terraform_steps(plan):
+    """`fmt -check` com o terraform ou tofu do sistema quando atende ao required_version; senão o OpenTofu fixado."""
+    required = plan.project.terraform_required_version()
+    refused = []
+    for name in ("terraform", "tofu"):
+        found, version = _installed_terraform(name)
+        if not found:
+            continue
+        if version and all(version_satisfies(version, r) for r in required):
+            plan.add(Step("lint:terraform", "lint", f"{name} fmt -check ({name} {version} do sistema)",
+                          [found, "fmt", "-check", "-recursive", "-diff"], origin="projeto"))
+            return
+        refused.append(f"{name} {version or '(versão ilegível)'}")
+    if refused:
+        plan.notes.append(f"{', '.join(refused)} no PATH não atende a required_version "
+                          f"({'; '.join(required)}): o lint de Terraform usa o OpenTofu fixado pelo portão")
+    plan.add(Step("lint:terraform", "lint", f"tofu fmt -check (OpenTofu {tools.LOCK['binaries']['tofu']['version']} "
+                  "do portão)", [tools.path("tofu"), "fmt", "-check", "-recursive", "-diff"], tools=("tofu",)))
 
 
 def policy_steps(plan):

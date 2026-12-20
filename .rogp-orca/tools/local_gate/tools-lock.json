@@ -183,6 +183,37 @@
     }
    }
   },
+  "tofu": {
+   "version": "1.13.11",
+   "repo": "opentofu/opentofu",
+   "published": "2026-11-30T15:11:05Z",
+   "platforms": {
+    "linux-x86_64": {
+     "url": "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.tar.gz",
+     "sha256": "a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44",
+     "size": 35124664,
+     "member": "tofu"
+    },
+    "linux-arm64": {
+     "url": "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_arm64.tar.gz",
+     "sha256": "f161e2190a1b1c743748bc73acb2a0d9f139e01334d10fbf5213ced0cf7484aa",
+     "size": 31325495,
+     "member": "tofu"
+    },
+    "darwin-x86_64": {
+     "url": "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_darwin_amd64.tar.gz",
+     "sha256": "d0710fc9792e7a5ff5b4d5e04a60c509c0bcb36cb85dbcb7c762e63a8c64597b",
+     "size": 35954488,
+     "member": "tofu"
+    },
+    "darwin-arm64": {
+     "url": "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_darwin_arm64.tar.gz",
+     "sha256": "c8ee182ccaef2385133724d5267143aa209908f959abfa90be327348f21d9c4e",
+     "size": 32955654,
+     "member": "tofu"
+    }
+   }
+  },
   "biome": {
    "version": "2.6.11",
    "repo": "biomejs/biome",
@@ -368,5 +399,125 @@
    "published": "2026-12-13T07:47:50Z",
    "license": "Semgrep Rules License v1.0 (uso interno permitido; não redistribuir como serviço)"
   }
+ },
+ "ruby": {
+  "version": "4.0.10",
+  "platforms": {
+   "linux-x86_64": {
+    "url": "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.x86_64_linux.no_yjit.tar.gz",
+    "sha256": "bfa52d22a7cf21e5f2c228350a455aba04b3433f3b514e49b5d6a198c220b588",
+    "size": 90430001,
+    "root": "ruby-4.0.10",
+    "repo": "jdx/ruby",
+    "release": "4.0.10-2",
+    "published": "2026-11-27T22:46:30Z"
+   },
+   "linux-arm64": {
+    "url": "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.arm64_linux.no_yjit.tar.gz",
+    "sha256": "ec93c5d3f39460a01c1af4513dde012a5d08a093b945b155577b20b4521d29ca",
+    "size": 87971618,
+    "root": "ruby-4.0.10",
+    "repo": "jdx/ruby",
+    "release": "4.0.10-2",
+    "published": "2026-11-27T22:46:30Z"
+   },
+   "darwin-x86_64": {
+    "url": "https://github.com/spinel-coop/rv-ruby/releases/download/20261119/ruby-4.0.10.ventura.tar.gz",
+    "sha256": "aca93e90c2fb7ccdf912ec5438dcb7f15713bdd7739125ad969ee6e20e3b7436",
+    "size": 35988704,
+    "root": "rv-ruby@4.0.10/4.0.10",
+    "repo": "spinel-coop/rv-ruby",
+    "release": "20261119",
+    "published": "2026-11-19T19:43:32Z"
+   },
+   "darwin-arm64": {
+    "url": "https://github.com/spinel-coop/rv-ruby/releases/download/20261119/ruby-4.0.10.arm64_sonoma.tar.gz",
+    "sha256": "5416b4a86dc25b76f682226742b0342fe0e557cb1e52ad7e61c304200568df13",
+    "size": 36644628,
+    "root": "rv-ruby@4.0.10/4.0.10",
+    "repo": "spinel-coop/rv-ruby",
+    "release": "20261119",
+    "published": "2026-11-19T19:43:32Z"
+   }
+  },
+  "gems": [
+   {
+    "name": "ast",
+    "version": "2.4.3",
+    "sha256": "954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383",
+    "published": "2025-03-19T18:49:27Z"
+   },
+   {
+    "name": "language_server-protocol",
+    "version": "3.17.0.6",
+    "sha256": "5ef2c0c138f8267e1bc631d3328347d354f96724b0af22f2c79516120443b7f0",
+    "published": "2026-07-03T11:56:22Z"
+   },
+   {
+    "name": "lint_roller",
+    "version": "1.1.0",
+    "sha256": "2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87",
+    "published": "2023-07-07T14:12:03Z"
+   },
+   {
+    "name": "parallel",
+    "version": "2.3.0",
+    "sha256": "f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f",
+    "published": "2026-10-03T03:23:32Z"
+   },
+   {
+    "name": "parser",
+    "version": "3.3.14.0",
+    "sha256": "62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f",
+    "published": "2026-11-19T02:30:22Z"
+   },
+   {
+    "name": "rainbow",
+    "version": "3.1.1",
+    "sha256": "039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a",
+    "published": "2022-01-11T09:11:07Z"
+   },
+   {
+    "name": "regexp_parser",
+    "version": "2.13.4",
+    "sha256": "1d0547814f57e6f00946957bd0ca201bc42f42cfb08eee89df60998aedcd8a3b",
+    "published": "2026-11-17T19:17:21Z"
+   },
+   {
+    "name": "rubocop",
+    "version": "1.93.0",
+    "sha256": "cb675628d17fe21dfab42f84848040ca2785c22ee4df41c888bfc404f3e74684",
+    "published": "2026-11-25T13:27:07Z"
+   },
+   {
+    "name": "rubocop-ast",
+    "version": "1.54.0",
+    "sha256": "11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1",
+    "published": "2026-11-25T10:19:09Z"
+   },
+   {
+    "name": "ruby-progressbar",
+    "version": "1.13.0",
+    "sha256": "80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33",
+    "published": "2023-03-04T06:44:46Z"
+   },
+   {
+    "name": "unicode-display_width",
+    "version": "3.3.0",
+    "sha256": "4b7aa66a4b11db50f6f7e98411215cd0dd10eaecb665d36eec5bcacb3fa0b613",
+    "published": "2026-09-20T08:01:05Z"
+   },
+   {
+    "name": "unicode-emoji",
+    "version": "4.3.0",
+    "sha256": "11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce",
+    "published": "2026-09-20T06:44:18Z"
+   }
+  ],
+  "provided": [
+   "json",
+   "prism",
+   "racc"
+  ]
  }
 }

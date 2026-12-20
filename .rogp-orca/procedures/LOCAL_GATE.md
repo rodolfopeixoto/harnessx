@@ -2,7 +2,7 @@
 
 Regra dos projetos ROGP: nada roda no GitHub Actions. Testes automáticos, lint de tudo, checagem de tipos e análise de segurança rodam na máquina de quem trabalha, sempre, por um comando único e pelos hooks do Git. Projeto sem teste automático é pendência, nunca passa em silêncio.
 
-Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md) e [GATE-002](../decisions/GATE-002-ferramentas.md).
+Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md) e [GATE-003](../decisions/GATE-003-ruby-gerenciado.md).
 
 ## Uso diário
 
@@ -38,10 +38,10 @@ O `pre-push` valida a árvore atual. Ele recusa o push quando a revisão enviada
 | JavaScript e TypeScript | script `test` do package.json | ESLint do projeto ou Biome | script `typecheck`/`check`, ou `tsc --noEmit` | regras JS/TS do opengrep; osv-scanner no lockfile |
 | Go | `go test ./...` em cada módulo | golangci-lint (inclui staticcheck, govet, errcheck e gofmt) | compilação dos testes | govulncheck; regras Go do opengrep; osv-scanner no go.mod |
 | Rust | `cargo test` | `cargo clippy -D warnings` e `cargo fmt --check` | compilação | osv-scanner no Cargo.lock |
-| Ruby | rspec ou `rake test` | RuboCop ou Standard do Gemfile | — | regras Ruby do opengrep; osv-scanner no Gemfile.lock |
+| Ruby | rspec ou `rake test` | RuboCop ou Standard do Gemfile, com `bundle`; senão `ruby -wc` e RuboCop do Ruby fixado pelo portão | — | regras Ruby do opengrep; osv-scanner no Gemfile.lock |
 | Shell | — | shellcheck | — | regras Bash do opengrep |
 | Docker | — | — | — | hadolint |
-| Terraform, Kubernetes, Compose | — | `terraform fmt -check` | — | regras de IaC do opengrep |
+| Terraform, Kubernetes, Compose | — | `fmt -check` do `terraform` ou `tofu` do PATH que atende ao `required_version`; senão o OpenTofu fixado | — | regras de IaC do opengrep |
 | YAML, JSON, TOML, Markdown | — | yamllint, JSON válido, TOML válido, rumdl | — | — |
 | Todas | — | — | — | gitleaks (segredos) |
 
@@ -54,7 +54,7 @@ O portão olha só arquivos do Git, rastreados ou novos e não ignorados. Ele ig
 3. Scripts do package.json: `test`, `lint`, `typecheck` (ou `check` quando chama `tsc`), `audit` e `security`.
 4. O que a linguagem oferece: pytest ou unittest, `go test`, `cargo test`, rspec.
 
-Um comando de lint do projeto cobre as linguagens cujas ferramentas aparecem no texto dele. Por exemplo, um `eslint` cobre JS e TS, e um `ruff` cobre Python. As outras linguagens recebem o linter do kit. Ele usa a configuração do projeto quando existe e, senão, a padrão do kit. O `setup` grava essa configuração padrão na raiz (`ruff.toml`, `.yamllint.yaml`, `.rumdl.toml`, `biome.json`, `.golangci.yml`) só quando a linguagem existe e o projeto não tem configuração equivalente. Ele nunca sobrescreve.
+Um comando de lint do projeto cobre as linguagens cujas ferramentas aparecem no texto dele. Por exemplo, um `eslint` cobre JS e TS, e um `ruff` cobre Python. As outras linguagens recebem o linter do kit. Ele usa a configuração do projeto quando existe e, senão, a padrão do kit. O `setup` grava essa configuração padrão na raiz (`ruff.toml`, `.yamllint.yaml`, `.rumdl.toml`, `biome.json`, `.golangci.yml`, `.rubocop.yml`) só quando a linguagem existe e o projeto não tem configuração equivalente. Ele nunca sobrescreve.
 
 Projeto Node sem `node_modules` instala as dependências pelo lockfile congelado (`pnpm install --frozen-lockfile`, `npm ci` etc.) antes dos testes. Sem lockfile, o setup acusa pendência.
 
@@ -84,15 +84,16 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
 
 As versões e os sha256 ficam em `tools/local_gate/tools-lock.json`. A instalação é por máquina, em `~/.cache/rogp-gate` (ou `ROGP_GATE_HOME`), e vale para todos os projetos e worktrees, na VPS Linux e no Mac (x86_64 e arm64).
 
-- **Binários:** gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint e biome. Saem das releases fixadas e só ficam executáveis depois de conferido o sha256.
+- **Binários:** gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, OpenTofu (`tofu`) e biome. Saem das releases fixadas e só ficam executáveis depois de conferido o sha256. O `tofu` só é instalado em projeto com `.tf`.
 - **Venv próprio:** ruff, yamllint e rumdl, instalados com `--require-hashes --no-deps --only-binary=:all:`.
+- **Ruby e RuboCop:** Ruby portátil (jdx/ruby no Linux, rv-ruby no macOS), instalado em `ruby/` do cache. O RuboCop e as dependências entram como `.gem` conferidos pelo sha256 do lock. Só é instalado quando o projeto tem arquivos Ruby e não tem RuboCop ou Standard no Gemfile com `bundle` no PATH. Sem rede e sem cache, o passo falha e pede `verify.py tools install`. Com cache, roda offline.
 - **govulncheck:** `go install` da versão fixada, com o checksum conferido no sumdb do Go. É instalado só em projeto Go.
 - **Regras do opengrep:** saem de um commit fixo do semgrep-rules conferido por sha256. Só entram as regras de segurança, sem as de auditoria (`metadata.subcategory: audit`, de baixa confiança, também fora das pastas `audit`). Quando o filtro muda, o cache de regras é refeito na próxima execução.
-- **Base de vulnerabilidades do osv-scanner:** é dado, não ferramenta. É atualizada quando tem mais de 24 h e há rede. Sem rede, o portão usa o cache e avisa a idade. Sem rede e sem cache, o passo falha.
+- **Base de vulnerabilidades do osv-scanner:** é dado, não ferramenta. É atualizada quando tem mais de 24 h e há rede. Sem rede, o portão usa o cache e avisa a idade. Sem rede e sem cache, o passo falha. A base de um ecossistema que aparece depois (por exemplo, um `Gemfile.lock` num projeto que só tinha npm) é baixada antes de valer o resultado, mesmo que os outros ecossistemas já tenham achados. Se algum lockfile ficar sem auditoria por falta da base, o passo reprova e diz qual ecossistema faltou, qualquer que seja o código de saída do osv-scanner.
 
 Depois de instalado, tudo roda offline, exceto o govulncheck, que consulta vuln.go.dev. Sem rede, ele avisa, e as dependências Go seguem auditadas offline pelo osv-scanner.
 
-Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check` no kit. O script aplica uma quarentena de 7 dias para releases novas. Depois rode `python3 maintenance/lock_gate_tools.py`, a suíte do kit pelo portão e o PR.
+Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check` no kit. O script aplica uma quarentena de 7 dias para releases novas, inclusive do Ruby, de cada gem e do OpenTofu. Depois rode `python3 maintenance/lock_gate_tools.py`, a suíte do kit pelo portão e o PR.
 
 ## Hooks e agentes
 
@@ -127,7 +128,7 @@ Justifique sempre, no próprio arquivo, por que o achado não se aplica.
 - configuração de lint ausente para uma linguagem do projeto;
 - `.github/workflows/` presente;
 - projeto sem testes automáticos;
-- linguagem sem lint (por exemplo, Ruby sem RuboCop no Gemfile);
+- linguagem sem lint;
 - Node sem lockfile;
 - configuração de lint idêntica a um padrão antigo do kit que a ferramenta fixada hoje rejeita.
 
