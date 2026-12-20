@@ -10,12 +10,14 @@ Split the two biggest god files flagged by `harness audit-solid` on `develop`:
 ## What moved
 
 ### `internal/specflow/`
+
 - Persistence helpers (`Save`, `metadataHeader`, `EditViaEditor`, `runEditor`,
   `renderBaseline`) → `internal/specflow/persist.go`
 - Small utilities (`answerOr`, `formatAnswers`, `pickBody`, `slugify`,
   `unifiedLines`) → `internal/specflow/helpers.go`
 
 ### `internal/workspace/`
+
 - Scanner + defaults (`byID`, `bySlug`, `byRoot`, `scanOne`, `rowScanner`,
   `scanProject`, `parseTimePtr`, `defaultProjectDBPath`) →
   `internal/workspace/scan.go`

@@ -16,12 +16,14 @@ Fonte: `README.md` (introdução e "Why HarnessX"), `HARNESSX-MASTER-PLAN.md` §
 ## Limites do domínio
 
 Dentro:
+
 - CLI `harness` (Go, `cmd/harness`), núcleo em `internal/` com Clean Architecture: `domain` não importa nada; `app` importa `domain` e as portas; `adapters` implementam as portas. Fonte: `CLAUDE.md`, `HARNESSX-MASTER-PLAN.md` §5.
 - Dashboard local React + Vite em `web/dashboard`, servido pelo binário (`internal/adapters/http`). Fonte: `docs/dashboard.md`, `web/dashboard/embed.go`.
 - Persistência local: SQLite em `.harness/db/harness.sqlite` (`modernc.org/sqlite`, sem CGO) e YAML em `.harness/config/`. Fonte: `HARNESSX-MASTER-PLAN.md` §3.
 - Distribuição: binários multiplataforma por `make release`, fórmula Homebrew em `Formula/harness.rb`, instalador `scripts/install.sh`. Fonte: `CONTRIBUTING.md` ("Releases (local-only)").
 
 Fora:
+
 - Código específico de fornecedor no núcleo: todo agente passa pelo contrato de adaptador. Fonte: `docs/agents.md`.
 - CGO, `mattn/go-sqlite3` e `viper`. Fonte: `HARNESSX-MASTER-PLAN.md` §3.
 - Material pessoal ou de marketing do dono: o hook `pre-commit-privatecheck.sh` bloqueia esses caminhos e termos. Fonte: `CONTRIBUTING.md` ("Open-source boundary").
@@ -47,6 +49,7 @@ Fora:
 | Segurança | `SECURITY.md`, `docs/security.md`, `docs/security-audit.md` |
 
 Divergências conhecidas entre fontes (registradas, não corrigidas neste PR):
+
 - `HARNESSX-MASTER-PLAN.md` cita o caminho de uma máquina macOS específica e o módulo `github.com/ropeixoto/harnessx`; o remoto é `github.com/rodolfopeixoto/harnessx`. O `go.mod` mantém `github.com/ropeixoto/harnessx`.
 - A release mais nova no GitHub é `v0.171.0` (2026-06-28), mas o topo do `CHANGELOG.md` é `v0.154.0` e `Formula/harness.rb` declara `0.104.0`.
 - `docs/install.md` pede Go 1.23+, e o `go.mod` declara `go 1.25.0`.
@@ -76,6 +79,7 @@ Fonte: `Makefile` (alvos `check`, `ci`, `e2e-all`, `dashboard-*`), `CONTRIBUTING
 ## Critérios de aceite locais
 
 Uma mudança está pronta para PR quando:
+
 1. Há spec em `.harness/artifacts/specs/` para comportamento novo (`harness feature "<pedido>" --yes`). Fonte: `CLAUDE.md` ("Never").
 2. `make ci` passou localmente, com a saída resumida no PR (não há check remoto). Fonte: `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`.
 3. O comportamento novo tem teste na interface pública, strings novas passam por `i18n.T` com a cópia em `internal/platform/i18n/locales/en.json`, e valores compartilhados ficam em `internal/platform/constants`. Fonte: `CLAUDE.md` ("Always").

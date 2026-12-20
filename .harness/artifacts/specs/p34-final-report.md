@@ -37,7 +37,7 @@ end-to-end smoke proof under `/tmp/p34-e2e/`.
 
 ## CLI surface added
 
-```
+```text
 harness feature   <prompt> [--prompt-file f] [--pdf p] [--image i]
 harness bugfix    <prompt> (same flags)
 harness run       <prompt> (same flags)
@@ -51,7 +51,7 @@ harness audit     [--limit N] [--kind sensor|hook|agent|cleanup] [--json]
 
 All green:
 
-```
+```text
 ok  github.com/ropeixoto/harnessx/internal/intent       1.104s
 ok  github.com/ropeixoto/harnessx/internal/promptenh    1.432s
 ok  github.com/ropeixoto/harnessx/internal/router       1.327s
@@ -65,7 +65,7 @@ ok  github.com/ropeixoto/harnessx/internal/app/workflow 4.087s
 
 E2E smoke matrix proved live in `/tmp/p34-e2e/`:
 
-```
+```text
 trivial fast path           ✓ Routing: trivial prompt -> AskAgent fast path
 cost complex                ✓ Routing: complexity=complex -> model=fake-opus
 cost standard               ✓ Routing: complexity=standard -> model=fake-sonnet
@@ -84,7 +84,7 @@ harness metrics --since all ✓ runs=4 applied=1 denied=1 no_changes=2 by_agent=
 
 ## Commits on `feature/p34-workflow-improvements`
 
-```
+```text
 feat(cli): harness metrics + harness audit tracker
 feat(agents): surface auth login hints in certify output
 feat(workflow): multi-input flags --prompt-file --pdf --image
@@ -95,7 +95,7 @@ docs(tutorial): English manual testing tutorial v0.4
 
 ## How to verify locally
 
-```
+```text
 cd /tmp && rm -rf p34-verify && mkdir p34-verify && cd p34-verify
 git init -q && git config user.email t@t && git config user.name t \
   && git config commit.gpgsign false

@@ -27,6 +27,7 @@ Infrastructure layer is complete. Agentic execution loop is structurally wired b
 ### 1.3 `executeAgents` (internal/app/workflow/execute.go:28-67)
 
 Loads adapters via `agentcmd.LoadAll`, builds default routes, calls `r.Select(task)` for chain, then loops invoking `adapter.Run(ctx, AgentRequest)`. **Result is captured but**:
+
 - no diff artifact is created from agent output
 - no sensors are run after the agent returns
 - no autonomy gate guards apply
@@ -35,6 +36,7 @@ Loads adapters via `agentcmd.LoadAll`, builds default routes, calls `r.Select(ta
 ### 1.4 Agent adapter (internal/agents/yaml/adapter.go:85-128)
 
 `Adapter.Run(ctx, req)`:
+
 - substitutes `{{prompt}} {{model}} {{working_dir}}` into args
 - spawns binary, optional stdin prompt mode
 - extracts `$.result` from stdout as FinalMessage
@@ -145,7 +147,7 @@ type Executor interface {
 
 ## 3. Required CLI
 
-```
+```text
 harness feature "<p>" [--agent claude|fake|codex|gemini] [--dry-run|--apply|--plan-only]
                       [--autonomy manual|plan_and_ask|safe_execute|full_project_loop]
                       [--budget-usd 1.00] [--json]
@@ -167,7 +169,7 @@ harness run report  <run-id>
 
 ## 4. New packages / files
 
-```
+```text
 internal/execution/
   types.go          // Request, Result, SensorOutcome, Executor
   worktree.go       // git worktree add/remove under .harness/worktrees/<run-id>
@@ -191,6 +193,7 @@ internal/adapters/sqlite/migrations/0003_run_artifacts.sql
 ## 5. Test plan
 
 Unit (`internal/execution/*_test.go`):
+
 - Request validation (mode + agent + autonomy)
 - worktree create/remove idempotent
 - diff detection on staged + unstaged changes
@@ -198,6 +201,7 @@ Unit (`internal/execution/*_test.go`):
 - gate decision matrix (level × op × risk)
 
 Integration with fake agent (no real Claude):
+
 - fixture repo, fake agent produces diff → status=waiting_approval (dry-run) or applied (--apply + safe_execute)
 - fake agent produces no diff → status=no_changes, exit non-zero for feature mode
 - fake agent fails → status=agent_failed
@@ -205,7 +209,8 @@ Integration with fake agent (no real Claude):
 - autonomy=manual → never auto-apply
 
 E2E shell smoke `scripts/e2e-phase31.sh`:
-```
+
+```text
 ./bin/harness feature "create tmp/fixture.md saying hello" --agent fake --apply
 ./bin/harness run list      # 1 row
 ./bin/harness run inspect <run-id>

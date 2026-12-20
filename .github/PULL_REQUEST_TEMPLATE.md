@@ -13,6 +13,7 @@
 <!-- §17 / Phase 6 / Hardening N — pick one if applicable. -->
 
 ## Pre-merge checklist
+
 - [ ] `make install-hooks` was run once on this clone (pre-push gate active).
 - [ ] `make ci` is green locally (the pre-push hook ran).
 - [ ] `make e2e` (or relevant `scripts/e2e-phase*.sh`) is green.

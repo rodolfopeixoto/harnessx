@@ -29,7 +29,7 @@ These four properties define the three layers below.
 
 ## 2. Layered architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  §5 Domain surfaces — code assistants, ops, ads, research, ... │
 │  harness new │ ship │ chat │ dashboard │ backup │ doctor       │
@@ -175,7 +175,7 @@ These four properties define the three layers below.
 
 ## 3. Where everything lives on disk
 
-```
+```text
 .harness/
 ├── config/
 │   ├── harness.yaml            project config
@@ -312,5 +312,5 @@ These four properties define the three layers below.
 
 - Paper map: [`PAPER-MAPPING.md`](PAPER-MAPPING.md)
 - Command reference: [`COMMANDS.md`](COMMANDS.md)
-- Tutorial: [`TUTORIAL-ECOMMERCE.md`](TUTORIAL-ECOMMERCE.md)
+- Tutorial: [`TUTORIAL.md`](TUTORIAL.md)
 - Contributing: [`../CONTRIBUTING.md`](../CONTRIBUTING.md)

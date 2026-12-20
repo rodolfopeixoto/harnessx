@@ -14,7 +14,7 @@ LSP is plug-in: the `lsp.Client` interface is in place; per-server clients (gopl
 
 ## Cache
 
-```
+```text
 .harness/cache/context/<hash>.json
 ```
 

@@ -144,7 +144,7 @@ harness spec author "API REST de tarefas: CRUD com filtro por status, paginaçã
 
 Aparecem 5 perguntas-base + 1–3 contextuais geradas pelo LLM:
 
-```
+```text
 clarifying questions — empty line skips optional ones
 * Who uses this feature? (role / persona): mobile/web clients via JSON
 * What does success look like in observable terms?: 200 com lista paginada, 201 ao criar, 404 quando id não existe
@@ -164,7 +164,7 @@ por página?".
 
 Sai um markdown com seções:
 
-```
+```text
 ## Summary
 ## Users
 ## Acceptance Criteria
@@ -176,7 +176,7 @@ Sai um markdown com seções:
 
 ### 3.3 Edit loop (você verifica TUDO)
 
-```
+```text
 spec> /show                                  # imprime o draft
 spec> /sections                              # lista H2 headings
 spec> /edit                                  # abre $EDITOR (vim/nano)
@@ -267,7 +267,7 @@ harness analytics --since 1h
 
 Saída típica:
 
-```
+```text
 by stack
   STACK       SESS  TURN  CHAT     IN       OUT       COST
   python      1     12    8        14200    3100      $0.1842
@@ -354,7 +354,7 @@ cd ~/dev/todoist-web
 harness chat --auto-gate
 ```
 
-```
+```text
 /spec listagem de tarefas: GET /tasks, render <li> por item, vitest com mock fetch
 ```
 
@@ -379,7 +379,7 @@ npm install && harness init --yes
 harness chat --auto-gate
 ```
 
-```
+```text
 /spec view de tarefas em src/main.ts, GET http://localhost:8000/tasks, vitest com fetch mockado
 ```
 

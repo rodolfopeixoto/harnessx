@@ -95,7 +95,7 @@ Total current routes: **9** (counting detail routes).
 
 ## 7. Drawers/panels that break dense workflows
 
-Current dashboard renders pages directly in <main>. No drawer in production code, so the "broken drawer" exists only in the handoff prototype prior to InspectorPanel adoption. Risk: replicating the prototype's narrow Drawer is forbidden — we ship InspectorPanel directly.
+Current dashboard renders pages directly in `<main>`. No drawer in production code, so the "broken drawer" exists only in the handoff prototype prior to InspectorPanel adoption. Risk: replicating the prototype's narrow Drawer is forbidden — we ship InspectorPanel directly.
 
 ## 8. Tables/lists missing search/pagination/autocomplete
 
@@ -145,6 +145,7 @@ Per spec §8 of P26: explicit lifecycle on `sensor`, `mcp`, `hook`, `memory`, `r
 ## 13. Plan for P26 implementation (executed this PR; remaining tracked as P27+)
 
 P26 PR (this branch) ships:
+
 - This gap report.
 - Stub pages for every missing route with stable data-testid (`page-<name>`).
 - Shell navigation updated to expose every handoff screen.
@@ -153,6 +154,7 @@ P26 PR (this branch) ships:
 - `internal/auditrun/visualdiff` package with pixelmatch-style PNG diff.
 
 Deferred to P27/P28:
+
 - Full Inspector tabs per entity (Sensor/Agent/MCP/Hook/Memory/Context).
 - MCP/Hook deterministic scanners (Phase 6/7).
 - TerminalReflection + ActionService + AuditEventService (Phase 8/9).

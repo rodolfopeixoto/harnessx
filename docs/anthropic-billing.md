@@ -31,9 +31,9 @@ The Agent SDK credit by plan (refreshes monthly, per user, does not pool):
 | Enterprise (usage-based) | $20 |
 | Enterprise (seat-based Premium) | $200 |
 
-Always cross-check current values at https://www.anthropic.com/pricing and your plan settings page — Anthropic adjusts credits and amounts without notice.
+Always cross-check current values at <https://www.anthropic.com/pricing> and your plan settings page — Anthropic adjusts credits and amounts without notice.
 
-Source: https://support.anthropic.com — "Use the Claude Agent SDK with your Claude plan".
+Source: <https://support.anthropic.com> — "Use the Claude Agent SDK with your Claude plan".
 
 ---
 
@@ -52,14 +52,14 @@ harness agent certify anthropic-api
 harness feature "..." --agent anthropic-api --apply
 ```
 
-Cost per token published at https://www.anthropic.com/pricing. The
+Cost per token published at <https://www.anthropic.com/pricing>. The
 adapter's `cost.input_token_price_per_1m` + `output_token_price_per_1m`
 are pre-filled at v0.21 rates (as of 2026-06-15); bump them when
 Anthropic updates pricing.
 
 ### B — `claude` CLI with the Agent SDK monthly credit
 
-Opt in at https://console.anthropic.com → plan settings, then keep
+Opt in at <https://console.anthropic.com> → plan settings, then keep
 using `--agent claude`. Enable usage credits there too so requests don't
 just stop when the monthly credit drains.
 

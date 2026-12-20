@@ -49,15 +49,19 @@ change, no LLM call.
 ## Verification
 
 - `make lint` 0 issues.
+
 - `go test -cover ./internal/execution/... ./cmd/harness/...` — new
   tests cover every field population path; pkg coverage ≥ 90% for
   the new code.
+
 - Smoke:
-  ```
+
+  ```text
   harness feature "noop" --agent fake-real --apply --autonomy safe_execute
   harness runs inspect $(ls -t .harness/runs | head -1)   # shows Trajectory
   harness metrics trajectory --since 1d --json | jq .
   ```
+
 - Performance: aggregation < 200 ms for 1k runs (bench in
   `internal/execution/prune_bench_test.go` — already exists for prune;
   add `BenchmarkTrajectoryAggregate`).

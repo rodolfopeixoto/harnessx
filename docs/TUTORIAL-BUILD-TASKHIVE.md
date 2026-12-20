@@ -221,7 +221,7 @@ law — see the rubric in Appendix A.
 
 Read the spec, plan, run. Watch the context builder log line:
 
-```
+```text
 context: pack=18 files reordered by salience (router.go +3, main.go +2)
 saved: ~210 tokens vs. lexicographic order
 ```
@@ -260,7 +260,7 @@ token of Sonnet and lands the diff cleanly on this kind of shape.
 If Codex fails or times out, the fallback chain from `routes.yaml`
 sends the same plan to Claude. You will see this in the run log:
 
-```
+```text
 adapter=codex status=timeout after=42s
 fallback -> claude
 ```
@@ -290,7 +290,7 @@ due_at nullable; enforce project ownership via existing middleware" \
 
 Watch the context log this time:
 
-```
+```text
 bm25 rerank: promoted internal/auth/project_authorization.go (+0.71)
 skipped duplicate middleware generation
 ```
@@ -340,7 +340,7 @@ axios interceptor that refreshes on 401 by redirecting to /login" \
 
 Note the context log:
 
-```
+```text
 llmlingua: compressed pack 42.3KB -> 25.1KB (-40.6%) at quality=0.92
 ```
 
@@ -485,7 +485,8 @@ harness perf-snapshot --label chapter-11-baseline
 ## Chapter 12 — Cost analysis
 
 Sum the chapter deltas: 0.15 + 0.20 + 0.08 + 0.10 + 0.18 + 0.12 + 0.25
-+ 0.15 = **~USD 1.23** on a Sonnet+Codex+Kimi mix. Add the
+
+- 0.15 = **~USD 1.23** on a Sonnet+Codex+Kimi mix. Add the
 dashboard/scaffold zeros and you land in the USD 1.20-1.50 band.
 
 Compare to a same-shape build driven by raw Sonnet with no context
@@ -513,7 +514,7 @@ harness cost report --breakdown
 Sample output (numbers are illustrative, order and categories are
 real):
 
-```
+```text
 cache-aware layout      $0.42 saved   (34%)
 salience reorder        $0.18 saved   (15%)
 bm25 rerank             $0.29 saved   (24%)

@@ -14,7 +14,7 @@ and the contract that survives.
 
 Pages currently in the React app (`web/dashboard/src/pages/`):
 
-```
+```text
 Home Projects Run Plan Design Roadmap Agents Capabilities Sensors
 Context Memory Resources Runtime Containers Images Install Secrets
 Backup Cleanup Reports Stakeholder Settings ActiveRun Sessions

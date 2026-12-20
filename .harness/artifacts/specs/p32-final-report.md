@@ -42,7 +42,7 @@ around the agent invocation, blocking the run unless autonomy =
 
 ## CLI surface added
 
-```
+```text
 harness mcp install <name> [--command bin] [--url addr]
                             [--transport stdio|http] [--yes]
 ```

@@ -12,6 +12,7 @@
 ## Contract
 
 `internal/cleanup/`:
+
 - `Detector` interface: `Detect(ctx, root) ([]Finding, error)`.
 - `Finding{Kind, Path, Risk, Reason, SizeBytes, LastTouched}`.
 - `Policy` schema versioned, never trusts unknown keys.

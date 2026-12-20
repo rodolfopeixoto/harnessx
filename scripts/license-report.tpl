@@ -7,5 +7,5 @@ linked into the `harness` binary; each carries its own license.
 
 | Module | License | URL |
 |---|---|---|
-{{range .}}| `{{.Name}}` | {{.LicenseName}} | {{.LicenseURL}} |
-{{end}}
+{{range .}}| `{{.Name}}` | {{.LicenseName}} | <{{.LicenseURL}}> |
+{{end -}}

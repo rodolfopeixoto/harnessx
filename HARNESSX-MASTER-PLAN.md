@@ -107,7 +107,7 @@ Mantra:
 
 ## 4. End-to-end architecture (spec §4)
 
-```
+```text
 Input Layer (text, images, paths, folders, logs, diffs, ZIPs, design exports)
   ↓
 Input Resolver (paths, recent files, attachments, project root)
@@ -141,7 +141,7 @@ Dashboard / TUI / Reports
 
 Dependency direction is inward:
 
-```
+```text
 cmd/harness           CLI entrypoint (Cobra)              [main]
 internal/app          use cases (orchestration)            ─┐
 internal/domain       pure types, no imports                │
@@ -170,7 +170,7 @@ docs/                 spec-driven docs
 
 Items marked ✅ exist today. Items marked ⏳ are planned for later phases.
 
-```
+```text
 harnessx/
 ├── go.mod  go.sum  LICENSE  README.md  AGENTS.md  CLAUDE.md     ✅
 ├── Makefile  .golangci.yml  .editorconfig  .gitignore            ✅
@@ -396,6 +396,7 @@ Natural form `harness "<prompt>"` (with no subcommand) is delivered in **Phase 6
 - [x] `scripts/e2e-phase2.sh` green on all three fixtures
 
 **Anti-patterns to avoid:**
+
 - Do not invent stack facts. If detection is uncertain, write `"confidence": "low"`.
 - Do not parse package manifests with regex. Use proper parsers (`encoding/json`, `gopkg.in/yaml.v3`, `golang.org/x/mod/modfile`, etc.).
 - Do not blow up the file: cap each map at ~1 MB, paginate if larger.
@@ -415,6 +416,7 @@ Natural form `harness "<prompt>"` (with no subcommand) is delivered in **Phase 6
 - [x] `scripts/e2e-phase3.sh` green (list → add → discover → certify → sqlite count ≥ 1)
 
 **Anti-patterns:**
+
 - Do not import Claude/Codex/Gemini/Kimi SDKs. CLI subprocess only.
 - Do not hardcode model names in core. Always go through the adapter's `models` map.
 - Do not silently retry on `permanent` failures.
@@ -435,6 +437,7 @@ Natural form `harness "<prompt>"` (with no subcommand) is delivered in **Phase 6
 Deferred to later phases: `spec_gate` (needs Phase 6), inferential audits + perf/log/image/runtime sensors (Phase 7/9), `.harness/config/sensors.yaml` allowlist for forbidden_commands (Phase 9).
 
 **Anti-patterns:**
+
 - Do not call an LLM from inside a sensor. Sensors are deterministic by definition.
 - Do not delete tests to make a sensor pass. Hard-blocked by `forbidden_files`.
 - Do not gate on `lint` warnings unless project config explicitly elevates them.
@@ -455,6 +458,7 @@ Deferred to later phases: `spec_gate` (needs Phase 6), inferential audits + perf
 Deferred: real LSP client implementations (gopls, ruby-lsp, pyright, rust-analyzer, typescript-language-server, html/css). Interface + cache layout are in place; clients plug in by satisfying `lsp.Client`.
 
 **Anti-patterns:**
+
 - Do not send entire repos to an LLM. Always go through `Builder`.
 - Do not query LSP without cache.
 - Do not silently truncate the pack — fail with a clear error when over budget.
@@ -475,6 +479,7 @@ Deferred: real LSP client implementations (gopls, ruby-lsp, pyright, rust-analyz
 Deferred: interactive question-flow prompts (today: `--yes` for autonomous, otherwise plan stays `pending`); LLM-assisted spec refinement (real agent calls happen via Phase 3 router + Phase 7 wiring).
 
 **Anti-patterns:**
+
 - Do not skip the spec gate.
 - Do not paper over uncertainty. Surface it to the user.
 - Do not mark a workflow production-ready without sensor evidence.
@@ -493,6 +498,7 @@ Deferred: interactive question-flow prompts (today: `--yes` for autonomous, othe
 - [x] `scripts/e2e-phase7.sh` green on folder + zip + prompt-path variants
 
 **Anti-patterns:**
+
 - Do not invent backend rules from the prototype.
 - Do not blindly copy prototype code. Generate idiomatic React.
 - Do not promote a toggle to `production_ready` without passing real E2E.
@@ -512,6 +518,7 @@ Deferred: interactive question-flow prompts (today: `--yes` for autonomous, othe
 Deferred (intentional): SSE/WebSocket live updates (polling is sufficient for Phase 8 — wire push later when watched-sessions UX justifies the cost); Playwright E2E (heavy CI install — replaced for now by Go HTTP tests + Vitest smoke; can layer on later).
 
 **Anti-patterns:**
+
 - Do not show fabricated data. Every panel must read from SQLite/JSONL.
 - Do not block the UI on long ops. Stream updates.
 - Do not introduce a UI library unless absolutely required.
@@ -589,6 +596,7 @@ Sensors: image size audit, `docker history` audit, layer audit, build cache audi
 ## 11. Security rules (block these, every phase)
 
 Block:
+
 - Reading `.env` files unless explicitly approved.
 - Editing secrets. Printing secrets.
 - Destructive shell commands. Force push. `chmod -R 777`. `curl | bash` without approval.
@@ -611,7 +619,8 @@ Security sensors: secrets scan, dependency vulnerabilities, container vulnerabil
 ## 13. Skill system (Phase 6+)
 
 Each skill file:
-```
+
+```text
 name | when to use | when NOT to use | required inputs | required context | workflow | sensors | anti-patterns | output format | examples | metrics
 ```
 
@@ -668,6 +677,7 @@ make dashboard-test                # vitest (Phase 0 scaffold smoke)
 ```
 
 Manual UX smoke (Phase 1):
+
 ```bash
 mkdir /tmp/hxdemo && cd /tmp/hxdemo && git init
 /Users/ropeixoto/projects/harnessx/bin/harness init
