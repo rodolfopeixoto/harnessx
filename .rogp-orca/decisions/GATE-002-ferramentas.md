@@ -24,7 +24,7 @@
   | Função | Ferramenta (versão no lock) | Por quê |
   |---|---|---|
   | Segredos | gitleaks 8.30.1 | binário único, offline, modos `--staged`, histórico e stdin |
-  | SAST | opengrep 2.1.0 + semgrep-rules em commit fixo | fork aberto do Semgrep (LGPL), binário único. As regras ficam em cache, só as de segurança, sem `audit`. O opengrep-rules foi descartado por estar parado desde janeiro de 2025 |
+  | SAST | opengrep 2.1.0 + semgrep-rules em commit fixo | fork aberto do Semgrep (LGPL), binário único. As regras ficam em cache, só as de segurança, sem as de auditoria: fora as pastas `audit`, sai todo arquivo cujas regras têm `metadata.subcategory: audit`, como no conjunto padrão do registro (no commit fixado: 345 de 768 arquivos, com as 342 regras `vuln`). O opengrep-rules foi descartado por estar parado desde janeiro de 2025 |
   | IaC e Kubernetes/Compose | mesmas regras (terraform, yaml, dockerfile) | sem ferramenta extra |
   | Dependências | osv-scanner 2.7.1 | todos os lockfiles numa ferramenta, com base local por ecossistema (`--offline-vulnerabilities`) |
   | Dependências Go | govulncheck v1.11.0 | análise de alcance; `go install` com checksum do sumdb |

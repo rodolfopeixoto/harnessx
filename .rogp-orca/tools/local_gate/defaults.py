@@ -54,9 +54,17 @@ BIOME = """\
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "ignoreUnknown": true },
   "formatter": { "enabled": false },
-  "linter": { "enabled": true, "rules": { "recommended": true } }
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } }
 }
 """
+
+# Padrões que o kit já gravou e que a ferramenta fixada hoje rejeita ou avisa. O setup não sobrescreve
+# configuração do projeto: `setup --check` acusa o arquivo idêntico a um destes (LOCAL_GATE.md).
+OUTDATED = {
+    "biome.json": [(BIOME.replace('"rules": { "preset": "recommended" }', '"rules": { "recommended": true }'),
+                    'o Biome 2.6 marca `linter.rules.recommended` como DEPRECATED e o lint:js roda com '
+                    '--error-on-warnings; troque por `"rules": { "preset": "recommended" }`')],
+}
 
 GOLANGCI = """\
 # Padrão do portão local ROGP. Edite à vontade: o kit não sobrescreve.

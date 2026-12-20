@@ -33,6 +33,9 @@ COMMON = {"root", "user", "admin", "ubuntu", "runner", "app", "dev", "test", "lo
 REMOTE = re.compile(r"(?<![\w.@/-])([A-Za-z_][\w.-]*)@([A-Za-z0-9][\w.-]*[A-Za-z0-9]|\d{1,3}(?:\.\d{1,3}){3})(?=(:)|[\s'\"`;|&)]|$)")
 TOOLS = re.compile(r"\b(ssh|scp|rsync|sftp|mosh|ssh-copy-id)\b")
 IPV4 = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
+# Nome inteiro, como palavra ou segmento de caminho (/home/ana/, ana@host, "por ana."), nunca dentro de
+# outro nome: `.ana` (pasta oculta, como .rogp-orca para o usuário rogp-orca), `ana-2`, `ana.log`.
+WHOLE = r"(?<![\w.-]){}(?![\w-]|\.[\w-])"
 
 
 @lru_cache(maxsize=1)
@@ -76,7 +79,7 @@ def scrub_identity(text: str, users=None, hosts=None) -> str:
     text = REMOTE.sub(pair, text)
     for marker, names in (("<host>", hosts), ("<usuario>", users)):
         for name in sorted(names - COMMON, key=len, reverse=True):
-            text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", marker, text)
+            text = re.sub(WHOLE.format(re.escape(name)), marker, text)
     return text
 
 

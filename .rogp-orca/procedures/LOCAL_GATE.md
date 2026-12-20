@@ -87,7 +87,7 @@ As versões e os sha256 ficam em `tools/local_gate/tools-lock.json`. A instalaç
 - **Binários:** gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint e biome. Saem das releases fixadas e só ficam executáveis depois de conferido o sha256.
 - **Venv próprio:** ruff, yamllint e rumdl, instalados com `--require-hashes --no-deps --only-binary=:all:`.
 - **govulncheck:** `go install` da versão fixada, com o checksum conferido no sumdb do Go. É instalado só em projeto Go.
-- **Regras do opengrep:** saem de um commit fixo do semgrep-rules conferido por sha256. Só entram as regras de segurança, sem as de auditoria.
+- **Regras do opengrep:** saem de um commit fixo do semgrep-rules conferido por sha256. Só entram as regras de segurança, sem as de auditoria (`metadata.subcategory: audit`, de baixa confiança, também fora das pastas `audit`). Quando o filtro muda, o cache de regras é refeito na próxima execução.
 - **Base de vulnerabilidades do osv-scanner:** é dado, não ferramenta. É atualizada quando tem mais de 24 h e há rede. Sem rede, o portão usa o cache e avisa a idade. Sem rede e sem cache, o passo falha.
 
 Depois de instalado, tudo roda offline, exceto o govulncheck, que consulta vuln.go.dev. Sem rede, ele avisa, e as dependências Go seguem auditadas offline pelo osv-scanner.
@@ -97,6 +97,7 @@ Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check
 ## Hooks e agentes
 
 - **Git:** o `setup` instala `pre-commit` e `pre-push` com um bloco marcado logo depois do `#!`, antes de qualquer `exit` do projeto. O autosetup dos hooks post-merge, post-checkout e post-rewrite reinstala o bloco depois de cada atualização do kit. Com `core.hooksPath` versionado (Husky, lefthook, `.githooks`), o kit não altera os arquivos do projeto: `setup --check` acusa pendência e mostra o bloco a acrescentar.
+- **Hook sem verify.py:** os hooks valem para o repositório inteiro. Numa worktree de branch anterior ao kit, sem nenhum rastro dele, o hook avisa (`portão NÃO executado`) e deixa seguir. Com o kit na worktree (pasta `.rogp-orca` ou arquivo do kit rastreado) e sem `verify.py`, o hook reprova: reinstale com `setup_project.py` ou restaure o arquivo. Dentro dos hooks, o `GIT_DIR` que o Git exporta é descartado depois de achar a raiz, para o portão e o autosetup enxergarem a worktree certa, inclusive em worktree ligada.
 - **Agentes:** Claude Code, Codex, Gemini CLI e Antigravity recebem no início da sessão a regra de rodar o portão. No fim do turno, se há alterações ou commits não enviados que o portão ainda não aprovou, o hook pede ao agente que rode `verify.py` e corrija as falhas: Stop com `block` no Claude e no Codex, AfterAgent com `deny` no Gemini, Stop com `continue` no Antigravity. O pedido sai uma vez por estado da árvore e por sessão.
 - **MCP:** `run_verification` roda o portão (`stage`, `fail_fast`, `plan`). `verification_status` diz se o último resultado vale para a árvore atual.
 - **Evidência:** cada rodada grava uma entrada `gate` em `evidence.jsonl` do motor de contexto, com estágio, resultado, passos que falharam, HEAD e impressão digital da árvore. O próximo `checkpoint` traz essa entrada no bloco "## Evidência" e a usa como "Verificação" quando o agente não escreve uma.
@@ -127,7 +128,14 @@ Justifique sempre, no próprio arquivo, por que o achado não se aplica.
 - `.github/workflows/` presente;
 - projeto sem testes automáticos;
 - linguagem sem lint (por exemplo, Ruby sem RuboCop no Gemfile);
-- Node sem lockfile.
+- Node sem lockfile;
+- configuração de lint idêntica a um padrão antigo do kit que a ferramenta fixada hoje rejeita.
+
+## Configs padrão antigas
+
+O setup nunca sobrescreve configuração do projeto, nem a que ele mesmo gravou. Quando o padrão do kit muda porque a versão fixada de uma ferramenta passou a rejeitá-lo, `setup --check` acusa o arquivo que ainda é idêntico ao padrão antigo. Para atualizar, edite o arquivo no projeto ou apague-o e rode `python3 .rogp-orca/tools/verify.py setup`, que grava o padrão atual.
+
+- `biome.json` com `"linter": { "enabled": true, "rules": { "recommended": true } }`: o Biome 2.6 marca `recommended` como DEPRECATED e o `lint:js` roda com `--error-on-warnings`, então só esse aviso reprova o portão. Troque por `"rules": { "preset": "recommended" }` (o que `biome migrate --write` faz).
 
 ## verificar-entrega
 

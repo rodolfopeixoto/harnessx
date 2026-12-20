@@ -19,7 +19,6 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import time
 import unicodedata
 
@@ -428,13 +427,12 @@ def apply(proposal_id, branch=None):
     work = data_dir() / f"dream-worktree-{proposal_id}"
     git("worktree", "add", "-b", branch, str(work), "HEAD", check=True)
     try:
-        apply_result = subprocess.run(["git", "-C", str(work), "apply", str(patch)], capture_output=True, text=True)
+        apply_result = git("apply", str(patch), cwd=work)
         if apply_result.returncode:
             raise ValueError("O patch não aplica sobre HEAD: " + apply_result.stderr.strip())
-        subprocess.run(["git", "-C", str(work), "add", "-A"], check=True)
-        commit = subprocess.run(["git", "-C", str(work), "commit", "-m", f"Consolidação de memória {proposal_id}",
-                                 "-m", "Gerado por rogp_context.py dream; revisar antes do merge."],
-                                capture_output=True, text=True)
+        git("add", "-A", cwd=work, check=True)
+        commit = git("commit", "-m", f"Consolidação de memória {proposal_id}",
+                     "-m", "Gerado por rogp_context.py dream; revisar antes do merge.", cwd=work)
         if commit.returncode:
             raise ValueError("Commit falhou: " + commit.stderr.strip())
     finally:

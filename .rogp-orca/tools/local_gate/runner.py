@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from . import env, plan as planning, tools
+from . import env, gitenv, plan as planning, tools
 
 CHUNK = 400
 TAIL_LINES = 60
@@ -87,12 +87,36 @@ def _builtin(step, project):
     raise ValueError(f"verificação interna desconhecida: {name}")
 
 
+def _resolve(argv, environment):
+    """Executável pelo PATH com shutil.which, que pula pastas ilegíveis do PATH. Sem resolver, o
+    subprocess levantaria PermissionError (não FileNotFoundError) ao passar por uma delas."""
+    if os.sep in argv[0]:
+        return argv
+    found = shutil.which(argv[0], path=environment.get("PATH", os.defpath))
+    if not found:
+        raise FileNotFoundError(argv[0])
+    return [found, *argv[1:]]
+
+
+def _not_found(argv, error):
+    detail = "" if isinstance(error, FileNotFoundError) else f" ({error.strerror or error})"
+    return f"Comando não encontrado: {argv[0]}{detail}. Instale-o ou declare outro comando em gate.json."
+
+
+def log_name(step_id):
+    """Nome de arquivo do log de um passo: só [A-Za-z0-9_-] antes do `.log`, com hash curto do ID para IDs
+    distintos nunca colidirem (`lint:go-tools/a` e `lint:go-tools_a`)."""
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", step_id).strip("_") or "passo"
+    return f"{safe}-{hashlib.sha256(step_id.encode()).hexdigest()[:8]}.log"
+
+
 def _run_capture(argv, cwd=None, expect_empty=False, empty_message="", input_text=None, extra_env=None):
+    environment = {**gitenv.clean(), **(extra_env or {})}
     try:
-        result = subprocess.run(argv, cwd=str(cwd or env.ROOT), capture_output=True, text=True, input=input_text,
-                                env={**os.environ, **(extra_env or {})})
-    except FileNotFoundError:
-        return 127, f"Comando não encontrado: {argv[0]}"
+        result = subprocess.run(_resolve(argv, environment), cwd=str(cwd or env.ROOT), capture_output=True,
+                                text=True, input=input_text, env=environment)
+    except OSError as error:
+        return 127, _not_found(argv, error)
     output = (result.stdout or "") + (result.stderr or "")
     if expect_empty and result.returncode == 0 and result.stdout.strip():
         return 1, empty_message + "\n" + result.stdout
@@ -242,31 +266,39 @@ def _govulncheck(step):
 
 
 # ------------------------------------------------------------------ execução
-def _execute(step, project, log_file, verbose):
+def _execute(step, project, verbose):
     started = time.time()
     if step.builtin:
         code, output = _builtin(step, project)
     else:
         cwd = env.ROOT / step.cwd
-        command_env = {**os.environ, **step.env}
+        command_env = {**(os.environ if step.git_index else gitenv.clean()), **step.env}
         batches = [step.files[i:i + CHUNK] for i in range(0, len(step.files), CHUNK)] if step.files else [[]]
         code, chunks = 0, []
         for batch in batches:
             argv = ["sh", "-c", step.shell] if step.shell else [*step.argv, *batch]
             try:
-                result = subprocess.run(argv, cwd=str(cwd), env=command_env, text=True,
+                result = subprocess.run(_resolve(argv, command_env), cwd=str(cwd), env=command_env, text=True,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 if verbose:
                     sys.stdout.write(result.stdout or "")
                 chunks.append(result.stdout or "")
                 if result.returncode not in step.ok_codes:
                     code = result.returncode or 1
-            except FileNotFoundError:
-                chunks.append(f"Comando não encontrado: {argv[0]}. Instale-o ou declare outro comando em gate.json.")
+            except OSError as error:
+                chunks.append(_not_found(argv, error))
                 code = 127
         output = "".join(chunks)
-    log_file.write_text(f"$ {step.describe()}\n(cwd {step.cwd})\n\n{output}", encoding="utf-8")
     return code, output, round(time.time() - started, 1)
+
+
+def _save_log(path, text):
+    """Grava o log do passo. Falhou: devolve o motivo, que reprova só esse passo."""
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as error:
+        return f"Log do passo não gravado em {path}: {error}"
+    return None
 
 
 def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=None, record=True):
@@ -304,9 +336,15 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
         absent = [missing[t] for t in step.tools if t in missing]
         if absent:
             code, output, seconds = 1, "Ferramenta indisponível: " + "; ".join(absent), 0.0
-            (logs / f"{step.id.replace(':', '_')}.log").write_text(output, encoding="utf-8")
         else:
-            code, output, seconds = _execute(step, project, logs / f"{step.id.replace(':', '_')}.log", verbose)
+            try:
+                code, output, seconds = _execute(step, project, verbose)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                # Um passo que quebra reprova sozinho; os seguintes (inclusive segurança) ainda rodam.
+                code, output, seconds = 1, f"Erro ao executar o passo: {error}", 0.0
+        problem = _save_log(logs / log_name(step.id), f"$ {step.describe()}\n(cwd {step.cwd})\n\n{output}")
+        if problem:
+            code, output = code or 1, output.rstrip() + "\n" + problem
         ok = code == 0
         advisory = step.phase == "advisory"
         failed |= not ok and not advisory

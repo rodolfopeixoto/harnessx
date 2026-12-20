@@ -50,6 +50,9 @@ class Step:
     env: dict = field(default_factory=dict)
     ok_codes: tuple = (0,)
     shell: str | None = None
+    # Só operações git do próprio kit sobre o que vai ser commitado (pre-commit) herdam o GIT_INDEX_FILE do
+    # hook; todo o resto roda sem nenhuma variável local de repositório do Git.
+    git_index: bool = False
 
     def describe(self):
         if self.shell:
@@ -123,6 +126,44 @@ def deps_steps(plan):
 
 
 # ------------------------------------------------------------------ testes
+def unittest_starts(root, names):
+    """Pastas iniciais do `unittest discover` que acham cada arquivo de teste exatamente uma vez.
+
+    O discover só desce em subpastas que são pacotes (têm __init__.py; o Python 3.11+ não
+    entra em pacote de namespace). Então:
+    - arquivo em pasta comum (sem __init__.py): a própria pasta é a inicial, e ela mesma é a
+      raiz de importação, o que permite `from modulo_irmao import ...`;
+    - arquivo em pacote: a inicial é o pacote mais alto da cadeia, com `-t` na pasta acima dele,
+      para que os imports do pacote (inclusive relativos) funcionem;
+    - um pacote cuja pasta acima já é inicial fica de fora: o discover dela já desce nele.
+    Devolve pares (pasta, top) ordenados; top é None quando coincide com a pasta.
+    """
+    plain, packages = set(), set()
+    for name in names:
+        folder = PurePosixPath(name).parent
+        if folder == PurePosixPath(".") or not (root / folder / "__init__.py").is_file():
+            plain.add(folder)
+            continue
+        while folder.parent != PurePosixPath(".") and (root / folder.parent / "__init__.py").is_file():
+            folder = folder.parent
+        packages.add(folder)
+    starts = [(str(folder), None) for folder in plain]
+    starts += [(str(package), str(package.parent)) for package in packages if package.parent not in plain]
+    return sorted(starts)
+
+
+def hidden_folders(names):
+    """Primeira pasta escondida (nome com ponto) no caminho de cada arquivo, sem repetir."""
+    found = set()
+    for name in names:
+        parts = PurePosixPath(name).parts[:-1]
+        for index, part in enumerate(parts):
+            if part.startswith("."):
+                found.add(str(PurePosixPath(*parts[:index + 1])))
+                break
+    return sorted(found)
+
+
 def test_steps(plan):
     project = plan.project
     if _commands(plan, "tests", "tests"):
@@ -141,19 +182,24 @@ def test_steps(plan):
         if project.uses_pytest():
             plan.add(Step("tests:python", "tests", "pytest", [python, "-m", "pytest", "-q"], origin="projeto"))
             found = True
+            # O pytest não desce em pastas escondidas (norecursedirs padrão inclui ".*"), como .rogp-orca:
+            # testes versionados nelas rodam num passo próprio, com elas passadas explicitamente.
+            hidden = hidden_folders(project.python_tests())
+            if hidden:
+                plan.add(Step("tests:python-ocultas", "tests", "pytest em pastas escondidas: " + ", ".join(hidden),
+                              [python, "-m", "pytest", "-q", *hidden], origin="kit"))
         else:
             tests = project.python_tests()
             styles = {"test*.py": [t for t in tests if PurePosixPath(t).name.startswith("test")],
                       "*_test.py": [t for t in tests if PurePosixPath(t).name.endswith("_test.py")]}
             for pattern, names in styles.items():
-                if not names:
-                    continue
-                folders = sorted({PurePosixPath(n).parts[0] if len(PurePosixPath(n).parts) > 1 else "." for n in names})
-                for folder in folders:
+                for folder, top in unittest_starts(project.root, names):
                     suffix = "" if pattern == "test*.py" else "-sufixo"
-                    plan.add(Step(f"tests:python-{folder.strip('.') or 'raiz'}{suffix}", "tests",
+                    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", folder).strip("-") or "raiz"
+                    plan.add(Step(f"tests:python-{slug}{suffix}", "tests",
                                   f"unittest em {folder} ({pattern})",
-                                  [python, "-B", "-m", "unittest", "discover", "-s", folder, "-p", pattern],
+                                  [python, "-B", "-m", "unittest", "discover", "-s", folder, "-p", pattern,
+                                   *(["-t", top] if top else [])],
                                   origin="kit"))
                     found = True
     for module in project.go_modules():
@@ -231,7 +277,7 @@ def lint_steps(plan, files=None):
 
     if staged:
         plan.add(Step("lint:whitespace", "lint", "espaços e marcadores de conflito no que foi preparado",
-                      ["git", "diff", "--cached", "--check"], origin="kit"))
+                      ["git", "diff", "--cached", "--check"], origin="kit", git_index=True))
     if "python" not in covered and pick("python"):
         plan.add(Step("lint:python", "lint", "ruff",
                       [tools.path("ruff"), "check", "--force-exclude", "--no-cache", "--output-format=concise",
@@ -252,14 +298,17 @@ def lint_steps(plan, files=None):
         else:
             argv = [tools.path("biome"), "lint", "--error-on-warnings", "--no-errors-on-unmatched"]
             if not project.biome_config():
-                argv.append("--config-path=" + str(Path(default_config_path("biome.json")).parent))
+                # A config padrão fica no cache, fora do Git: sem --vcs-root o Biome procura o .gitignore lá.
+                argv += ["--config-path=" + str(Path(default_config_path("biome.json")).parent),
+                         "--vcs-root=" + str(env.ROOT)]
             plan.add(Step("lint:js", "lint", "biome lint", argv, tools=("biome",), files=js))
     if "go" not in covered and pick("go"):
         if staged:
             plan.add(Step("lint:go-fmt", "lint", "gofmt", builtin="gofmt", files=pick("go")))
         else:
             for module in project.go_modules():
-                argv = [tools.path("golangci-lint"), "run",
+                # Duas worktrees (ou o portão e um teste) rodando ao mesmo tempo não podem se barrar.
+                argv = [tools.path("golangci-lint"), "run", "--allow-parallel-runners",
                         *([] if project.golangci_config(module) else ["--config", default_config_path(".golangci.yml")]),
                         "./..."]
                 plan.add(Step(f"lint:go-{module.strip('.') or 'raiz'}", "lint", f"golangci-lint em {module}", argv,
@@ -355,7 +404,7 @@ def security_steps(plan, refs=None):
     common = ["--redact", "--no-banner", "--exit-code", "1", "--log-level", "warn"]
     if stage == "pre-commit":
         plan.add(Step("security:secrets", "security", "gitleaks (arquivos preparados)",
-                      [gitleaks, "git", "--pre-commit", "--staged", *common], tools=("gitleaks",)))
+                      [gitleaks, "git", "--pre-commit", "--staged", *common], tools=("gitleaks",), git_index=True))
         return
     if stage == "pre-push":
         for number, log_opts in enumerate(refs or [], 1):

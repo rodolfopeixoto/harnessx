@@ -6,11 +6,15 @@ import os
 from pathlib import Path
 import subprocess
 
+from local_gate import gitenv
+
 TOOLS = Path(__file__).resolve().parents[1]
 SUPPORT = TOOLS.parent
 # Layout agrupado (.rogp-orca/tools) ou compacto com motor em .rogp-orca/tools;
 # no layout plano legado as ferramentas ficam em <raiz>/tools.
 ROOT = SUPPORT.parent if SUPPORT.name == ".rogp-orca" else SUPPORT
+# Hooks Git (post-checkout, post-merge) exportam GIT_DIR: sem isto, `git -C <hub>` agiria sobre o projeto.
+gitenv.settle(ROOT)
 
 DEFAULTS = {
     "include_ext": [
@@ -41,8 +45,10 @@ DEFAULTS = {
 
 
 def git(*args, cwd=None, check=False):
+    # Fora da raiz (o hub, por exemplo), nada do Git do projeto vale: nem o índice do pre-commit.
+    base = os.environ if cwd is None or Path(cwd).resolve() == ROOT.resolve() else gitenv.clean()
     result = subprocess.run(["git", "-C", str(cwd or ROOT), *args], capture_output=True,
-                            text=True, env={**os.environ, "LC_ALL": "C"})
+                            text=True, env={**base, "LC_ALL": "C"})
     if check and result.returncode:
         raise RuntimeError(f"git {' '.join(args)}: {result.stderr.strip()}")
     return result

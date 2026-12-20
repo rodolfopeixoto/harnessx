@@ -21,6 +21,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -202,14 +203,51 @@ def rules_dir() -> Path:
     return home() / "rules" / LOCK["rules"]["semgrep-rules"]["commit"]
 
 
+# Versão do filtro que escolhe as regras do cache: mudou o filtro, o cache é refeito.
+RULES_FILTER = 2
+
+
 def rules_ok():
-    return (rules_dir() / ".complete").is_file()
+    marker = rules_dir() / ".complete"
+    try:
+        return json.loads(marker.read_text(encoding="utf-8")).get("filter") == RULES_FILTER
+    except (OSError, ValueError):
+        return False
 
 
 def _is_rule_file(name, data):
     if not name.endswith((".yaml", ".yml")) or name.endswith((".test.yaml", ".test.yml", ".fixed.yaml")):
         return False
     return data.lstrip().startswith(b"rules:") or b"\nrules:" in data[:4000]
+
+
+_SUBCATEGORY = re.compile(rb"subcategory:[ \t]*(?:\[([^\]\n]*)\]|([^\s#][^\n#]*)|((?:\r?\n[ \t]*-[ \t]*[^\n]+)+))")
+
+
+def _rules_of(data):
+    """Texto de cada regra: os itens da lista `rules:` no topo do arquivo, pela indentação do primeiro."""
+    data = data.replace(b"\r\n", b"\n")
+    head = re.search(rb"(?m)^rules:[ \t]*\n(?:[ \t]*(?:#[^\n]*)?\n)*([ \t]*)- ", data)
+    if not head:
+        return []
+    body = data[head.start(1):]
+    return re.split(rb"(?m)^" + re.escape(head.group(1)) + rb"- ", body)[1:]
+
+
+def is_audit_only(data):
+    """Todas as regras do arquivo têm metadata.subcategory audit (o conjunto padrão do registro as exclui
+    por essa metadata). Arquivo com alguma regra vuln, ou sem subcategory, fica."""
+    rules = _rules_of(data)
+    if not rules:
+        return False
+    for rule in rules:
+        match = _SUBCATEGORY.search(rule)
+        if not match:
+            return False
+        values = re.findall(rb"[A-Za-z_-]+", match.group(1) or match.group(2) or match.group(3))
+        if b"audit" not in values:
+            return False
+    return True
 
 
 def install_rules(log=print):
@@ -226,19 +264,21 @@ def install_rules(log=print):
     with tarfile.open(archive_path) as archive:
         for member in archive.getmembers():
             parts = member.name.split("/")
-            # Só regras de segurança; "audit" tem baixa confiança (o conjunto padrão do registro também as exclui).
+            # Só regras de segurança; "audit" tem baixa confiança e o conjunto padrão do registro as exclui
+            # pela metadata subcategory, que vale também fora das pastas audit.
             if (not member.isfile() or len(parts) < 3 or parts[1] not in wanted or "security" not in parts
                     or "audit" in parts or ".." in parts):
                 continue
             data = archive.extractfile(member).read()
-            if not _is_rule_file(parts[-1], data):
+            if not _is_rule_file(parts[-1], data) or is_audit_only(data):
                 continue
             target = folder.joinpath(*parts[1:])
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             count += 1
     archive_path.unlink()
-    (folder / ".complete").write_text(json.dumps({"commit": spec["commit"], "rules_files": count}) + "\n")
+    (folder / ".complete").write_text(json.dumps({"commit": spec["commit"], "filter": RULES_FILTER,
+                                                         "rules_files": count}) + "\n")
     return folder
 
 

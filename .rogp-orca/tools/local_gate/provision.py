@@ -49,9 +49,12 @@ def lint_defaults(project, check=False):
         if not present:
             continue
         has_config = getattr(project, checker)()
-        if has_config:
-            continue
         target = env.ROOT / name
+        if has_config:
+            current = target.read_text(encoding="utf-8") if target.is_file() and not target.is_symlink() else None
+            pending += [f"{name} é o padrão antigo do kit: {why} (procedures/LOCAL_GATE.md#configs-padrão-antigas)"
+                        for old, why in defaults.OUTDATED.get(name, []) if current == old]
+            continue
         if check:
             pending.append(f"Lint de {language} sem configuração do projeto: o setup instala {name} (padrão do kit)")
             continue

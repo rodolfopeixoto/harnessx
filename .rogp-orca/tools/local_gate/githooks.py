@@ -19,21 +19,31 @@ HOOKS = ("pre-commit", "pre-push")
 
 
 def block(name):
-    verify = f'"$r/{env.tools_rel()}/verify.py"'
-    # Os hooks são do repositório inteiro: uma worktree numa branch anterior ao kit não tem verify.py.
-    # Nesse caso o hook avisa e segue, em vez de travar o trabalho nessa branch.
-    missing = (f'echo "rogp-gate: AVISO: {env.tools_rel()}/verify.py ausente nesta worktree; portão NÃO executado. '
-               f'Instale o kit nesta branch (setup_project.py)." >&2')
+    tools = env.tools_rel()
+    verify = f'"$r/{tools}/verify.py"'
+    # Os hooks são do repositório inteiro: uma worktree numa branch anterior ao kit, sem nenhum rastro dele,
+    # não tem verify.py; aí o hook avisa e segue. Com o kit na worktree (pasta de suporte ou arquivo do kit
+    # rastreado) e sem verify.py, o portão não pode ser pulado em silêncio: o hook reprova.
+    traces = [f'"$r/{env.support_rel()}"'] if env.support_rel() else []
+    kit_here = " || ".join([*(f"[ -e {t} ]" for t in traces),
+                            f'[ -n "$(git -C "$r" ls-files -- "{tools}/verify.py" "{tools}/local_gate" | head -n 1)" ]'])
+    missing = (f'if {kit_here}; then '
+               f'echo "rogp-gate: REPROVADO: o kit está nesta worktree, mas {tools}/verify.py não existe. '
+               f'Reinstale com setup_project.py ou restaure o arquivo; o portão não foi executado." >&2; {{fail}}; '
+               f'else echo "rogp-gate: AVISO: {tools}/verify.py ausente nesta worktree (branch anterior ao kit); '
+               f'portão NÃO executado. Instale o kit nesta branch (setup_project.py)." >&2; fi')
     if name == "pre-commit":
         body = (f'r=$(git rev-parse --show-toplevel) || exit 1\n'
-                f'if [ -f {verify} ]; then python3 {verify} --stage pre-commit || exit 1; else {missing}; fi\n')
+                f'if [ -f {verify} ]; then python3 {verify} --stage pre-commit || exit 1; '
+                f'else {missing.format(fail="exit 1")}; fi\n')
     elif name == "pre-push":
+        cleanup = 'rm -f "$rogp_refs"; exit 1'
         body = ('rogp_refs=$(mktemp) || exit 1\n'
                 'cat > "$rogp_refs"\n'
                 f'r=$(git rev-parse --show-toplevel) || {{ rm -f "$rogp_refs"; exit 1; }}\n'
                 f'if [ -f {verify} ]; then\n'
                 f'  python3 {verify} --stage pre-push --remote "$1" < "$rogp_refs" || {{ rm -f "$rogp_refs"; exit 1; }}\n'
-                f'else {missing}; fi\n'
+                f'else {missing.format(fail=cleanup)}; fi\n'
                 'exec < "$rogp_refs"\n'
                 'rm -f "$rogp_refs"\n')
     else:

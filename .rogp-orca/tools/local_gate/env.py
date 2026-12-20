@@ -7,13 +7,10 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import gitenv
+
 TOOLS = Path(__file__).resolve().parents[1]
 SUPPORT = TOOLS.parent
-
-
-def _toplevel(path: Path):
-    result = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    return Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else None
 
 
 def project_root() -> Path:
@@ -21,13 +18,15 @@ def project_root() -> Path:
     override = os.environ.get("ROGP_GATE_ROOT")
     if override:
         return Path(override).resolve()
-    found = _toplevel(TOOLS)
+    found = gitenv.toplevel(TOOLS)
     if found:
         return found.resolve()
     return (SUPPORT.parent if SUPPORT.name == ".rogp-orca" else SUPPORT).resolve()
 
 
 ROOT = project_root()
+# Dentro de um hook, o GIT_DIR herdado prenderia todo git filho (inclusive gitleaks) ao repositório do hook.
+gitenv.settle(ROOT)
 
 
 def git(*args, cwd=None, input_text=None):
