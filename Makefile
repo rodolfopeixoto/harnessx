@@ -96,7 +96,8 @@ vet:
 
 # golangci-lint from PATH, else the pinned copy installed by the local
 # gate (`python3 .rogp-orca/tools/verify.py setup`). Missing linter fails
-# instead of silently degrading to `go vet`.
+# instead of silently degrading to `go vet`. Several worktrees share this
+# machine, so concurrent runs wait on golangci-lint's lock instead of failing.
 GOLANGCI_LINT ?= $(or $(shell command -v golangci-lint 2>/dev/null),$(lastword $(wildcard $(or $(ROGP_GATE_HOME),$(HOME)/.cache/rogp-gate)/bin/golangci-lint-*/golangci-lint)))
 
 lint:
@@ -104,7 +105,7 @@ lint:
 	  echo "golangci-lint not found: run 'python3 .rogp-orca/tools/verify.py setup' or put it on PATH"; \
 	  exit 1; \
 	fi
-	$(GOLANGCI_LINT) run
+	$(GOLANGCI_LINT) run --allow-serial-runners
 
 fmt:
 	$(GO) fmt $(PKGS)
