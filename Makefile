@@ -6,6 +6,22 @@ PKGS  := ./...
 # gvm leaves a stale GOROOT in some shells; unset it so brew/system Go works.
 export GOROOT :=
 
+# Git hooks run with GIT_DIR, GIT_INDEX_FILE etc. pointing at the real
+# repository (in a linked worktree too). Tests, e2e scripts and the
+# harness binary create throwaway repos with `git init/commit/config`;
+# inheriting those variables would make them act on this repository.
+# List from `git rev-parse --local-env-vars`.
+GIT_LOCAL_ENV_VARS := GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS \
+  GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE \
+  GIT_GRAFT_FILE GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX \
+  GIT_SHALLOW_FILE GIT_COMMON_DIR
+unexport $(GIT_LOCAL_ENV_VARS)
+
+# git-env: prints the git-local variables recipes see (regression hook for
+# scripts/tests/test-git-env-isolation.sh).
+git-env:
+	@env | grep -E '^($(subst $(eval) ,|,$(strip $(GIT_LOCAL_ENV_VARS))))=' || true
+
 # Version stamping for `make release` (override via env: VERSION=v1.2.3 make release).
 # Without a reachable tag (fresh clone, feature branch cut from develop)
 # VERSION stays empty and the binary keeps internal/version.Version, so
@@ -22,7 +38,7 @@ LDFLAGS := -s -w \
 # to slice down: `PLATFORMS="darwin/arm64" make release`.
 PLATFORMS ?= darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 
-.PHONY: all build test test-short vet lint fmt tidy check ci cd release \
+.PHONY: git-env all build test test-short vet lint fmt tidy check ci cd release \
         e2e e2e-all e2e-local e2e-docker e2e-tutorial bench coverage coverage-gate security licenses sbom \
         profile-mem profile-cpu vulncheck \
         clean install-hooks uninstall-hooks \
