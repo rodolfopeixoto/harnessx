@@ -1,4 +1,4 @@
-"""Configuração automática: clientes (MCP e hooks), hooks do Git, embeddings e índice.
+"""Configuração automática: clientes (MCP e hooks), hooks do Git, portão local, embeddings e índice.
 
 `setup` aplica; `setup --check` só diz o que falta (sai com 1 quando há pendência).
 `autosetup` roda dos hooks post-merge/post-checkout/post-rewrite do Git, em
@@ -24,9 +24,11 @@ HOOK_END = "# <<< rogp-context <<<"
 
 
 def git_hook_block():
+    # `|| :` no fim: sem o kit nesta worktree (branch anterior), o hook não pode sair com erro,
+    # senão `git worktree add` e `git checkout` acusam falha.
     return (f"{HOOK_START}\n"
             f'r=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$r/{tools_rel()}/rogp_context.py" ] && '
-            f'(python3 "$r/{tools_rel()}/rogp_context.py" autosetup --quiet >/dev/null 2>&1 &)\n'
+            f'(python3 "$r/{tools_rel()}/rogp_context.py" autosetup --quiet >/dev/null 2>&1 &) || :\n'
             f"{HOOK_END}\n")
 
 
@@ -108,7 +110,17 @@ def _runtime_ok():
         return False
 
 
-def run(check=False, embeddings="auto", register=True, hooks=True, index=True, log=print, scope=None):
+def local_gate(check, log):
+    """Portão local (testes, lint, tipos, segurança): ferramentas, hooks pre-commit/pre-push e pendências."""
+    try:
+        from local_gate import provision
+    except ImportError:
+        return {"pending": ["Portão local ausente: copie tools/verify.py e tools/local_gate/ do kit (setup_project.py)"],
+                "warnings": [], "done": []}
+    return provision.run(check=check, log=log)
+
+
+def run(check=False, embeddings="auto", register=True, hooks=True, index=True, log=print, scope=None, gate=True):
     report = {"pending": [], "warnings": [], "done": []}
     if scope and not check:
         clients.scope(scope)
@@ -124,6 +136,10 @@ def run(check=False, embeddings="auto", register=True, hooks=True, index=True, l
         pending, notes = git_hooks(check)
         report["pending"] += pending
         report["done" if not check else "warnings"] += notes
+    if gate:
+        gate_report = local_gate(check, log)
+        for key in ("pending", "warnings", "done"):
+            report[key] += gate_report[key]
     wanted = embeddings == "on" or (embeddings == "auto" and not os.environ.get("CI")
                                     and os.environ.get("ROGP_CONTEXT_EMBEDDINGS", "").lower() not in ("off", "0", "false"))
     state = embed.status()

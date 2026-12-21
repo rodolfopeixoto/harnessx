@@ -6,7 +6,7 @@ questions in one document: what, why, who, how, risks, evidence, done.
 
 ## Where specs live
 
-```
+```text
 .harness/artifacts/specs/<id-or-slug>.md
 ```
 

@@ -29,4 +29,4 @@ post_steps:
 
 lint_command: "golangci-lint run"
 test_command: "go test ./..."
-run_command:  "go run ."
+run_command: "go run ."

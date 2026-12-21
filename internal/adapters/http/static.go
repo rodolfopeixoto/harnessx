@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -20,7 +21,9 @@ import (
 // SPA semantics: unknown paths fall back to index.html so client-side
 // routing works.
 func (s *Server) staticOrFallback(w http.ResponseWriter, r *http.Request) {
-	clean := strings.TrimPrefix(filepath.Clean(r.URL.Path), "/")
+	// Rooting the URL path before path.Clean resolves every ".." segment
+	// lexically, so the result can never climb above the dist root.
+	clean := strings.TrimPrefix(path.Clean("/"+strings.Trim(r.URL.Path, "/")), "/")
 	if strings.Contains(clean, "..") {
 		http.NotFound(w, r)
 		return
@@ -28,7 +31,7 @@ func (s *Server) staticOrFallback(w http.ResponseWriter, r *http.Request) {
 
 	if s.dist != "" {
 		if r.URL.Path != "/" {
-			full := filepath.Join(s.dist, clean)
+			full := filepath.Join(s.dist, filepath.FromSlash(clean))
 			if info, err := os.Stat(full); err == nil && !info.IsDir() {
 				http.ServeFile(w, r, full)
 				return

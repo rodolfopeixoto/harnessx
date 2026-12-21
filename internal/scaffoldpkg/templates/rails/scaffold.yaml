@@ -1,6 +1,6 @@
 language: rails
 description: Rails 7 API skeleton with RSpec + Rubocop + healthz route
-tested_against: "ruby 3.2+, rails 7.1+, rspec-rails 6+, rubocop-rails 2.24+"
+tested_against: "ruby 3.2+, rails 7.1+, rspec-rails 6+, rubocop-rails 2.28+"
 
 required_tools:
   - ruby
@@ -38,4 +38,4 @@ post_steps:
 
 lint_command: "bundle exec rubocop"
 test_command: "bundle exec rspec"
-run_command:  "bundle exec rails server"
+run_command: "bundle exec rails server"

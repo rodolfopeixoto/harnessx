@@ -257,7 +257,7 @@ def codex_toml(current: str) -> str:
         f"command = {_toml_string(entry['command'])}",
         "args = [" + ", ".join(_toml_string(a) for a in entry["args"]) + "]",
         "startup_timeout_sec = 30",
-        "tool_timeout_sec = 180",
+        "tool_timeout_sec = 1800",  # run_verification roda a suíte inteira do projeto
         BLOCK_END,
     ])
     top = ""

@@ -67,7 +67,7 @@ for f in $staged; do
   [[ ! -f "$f" ]] && continue
   [[ "$f" == "scripts/git-hooks/pre-commit-privatecheck.sh" ]] && continue
   [[ "$f" == *".gitignore" ]] && continue
-  if file --mime "$f" 2>/dev/null | grep -q 'charset=binary'; then
+  if grep -q 'charset=binary' <<<"$(file --mime "$f" 2>/dev/null)"; then
     continue
   fi
   if grep -qF 'privatecheck: allow' "$f" 2>/dev/null; then

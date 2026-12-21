@@ -15,8 +15,8 @@ session and apply the rules below before touching code.
 - **All user-facing strings via `i18n.T(key)`** — add the English copy to
   `internal/platform/i18n/locales/en.json` first.
 - **No CGO.** `modernc.org/sqlite` only.
-- **Clean Architecture.** `domain` imports nothing; `app` imports `domain`
-  + ports it owns; `adapters` implement those ports.
+- **Clean Architecture.** `domain` imports nothing; `app` imports `domain` +
+  ports it owns; `adapters` implement those ports.
 - **Tests at the seam.** New behaviour ships with a test at the public
   surface, not behind a private helper.
 - **Comments only when they explain *why*.** Non-obvious business rule,
@@ -25,8 +25,11 @@ session and apply the rules below before touching code.
 - **Conventional Commits enforced by `commit-msg` hook.** Subject ≤ 50
   chars; body wraps at 72.
 - **GitFlow.** Branch from `develop`. `main` is releases only.
-- **Local CI/CD only — no GitHub Actions.** `make install-hooks` wires
-  the pre-push hook that runs `make ci`. Never push without it green.
+- **Local CI/CD only — no GitHub Actions.** The local gate
+  (`python3 .rogp-orca/tools/verify.py`) runs tests, lint, types and
+  security; the `pre-commit` and `pre-push` hooks run it too. See
+  [Local gate](#local-gate). Never push without it green and never use
+  `--no-verify`.
 
 ## Never
 
@@ -76,6 +79,25 @@ Antigravity through `.mcp.json`, `.claude/settings.json`, `.codex/`,
   `.harness/memory/` and `harness loop` checkpoints.
 - First run on a machine: `python3 .rogp-orca/tools/rogp_context.py setup`
   (installs Git hooks, embeddings and the index; `setup --check` lists gaps).
+
+## Local gate
+
+Every check runs on this machine; `.github/workflows/` must not exist.
+The procedure is [LOCAL_GATE.md](.rogp-orca/procedures/LOCAL_GATE.md).
+
+- `python3 .rogp-orca/tools/verify.py` before declaring any work done;
+  fix the code, not the rule. `verify.py plan` lists the steps.
+- `python3 .rogp-orca/tools/verify.py setup` installs the pinned tools
+  and the `pre-commit`/`pre-push` hooks. `make install-hooks` copies
+  `scripts/git-hooks/*`, which already carry the same gate block.
+- Project steps live in `.rogp-orca/gate.json`: `make coverage-gate`
+  (race tests + coverage thresholds), `make build test-sh`,
+  `make e2e-local`, `make dashboard-ci`; types run
+  `make dashboard-typecheck`. `make e2e-docker` holds the e2e that need
+  a Docker daemon and stays outside the gate.
+- Dismissing a finding needs the reason in the file itself (see
+  "Falsos positivos" in LOCAL_GATE.md). Security and missing tests
+  cannot be skipped.
 
 ## Available subsystems
 

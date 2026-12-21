@@ -146,7 +146,8 @@ class VectorCache:
         found = {}
         for start in range(0, len(keys), 500):
             part = keys[start:start + 500]
-            rows = self.db.execute(
+            # Só placeholders "?" entram no texto; as chaves vão como parâmetros.
+            rows = self.db.execute(  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query
                 f"SELECT key, vec FROM vectors WHERE key IN ({','.join('?' * len(part))})", part)
             found.update(rows.fetchall())
         missing = [i for i, key in enumerate(keys) if key not in found]

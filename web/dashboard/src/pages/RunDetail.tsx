@@ -23,7 +23,7 @@ export function RunDetailPage() {
             </tr>
           </thead>
           <tbody>
-            {sensors.map((row: any) => (
+            {sensors.map((row) => (
               <tr key={row.ID}>
                 <td>{row.Sensor}</td>
                 <td>{row.Status}</td>

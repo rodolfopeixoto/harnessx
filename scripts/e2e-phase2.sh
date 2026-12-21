@@ -30,16 +30,16 @@ run_one() {
   done
 
   echo "→ [$label] inspect profile"
-  "$BIN" project inspect profile | grep -q '"stacks"'
+  grep -q '"stacks"' <<<"$("$BIN" project inspect profile)"
 
   echo "→ [$label] incremental run skips everything"
   out2="$("$BIN" project index)"
-  echo "$out2" | grep -q "skipped"
-  echo "$out2" | grep -qv "updated:"
+  grep -q "skipped" <<<"$out2"
+  grep -qv "updated:" <<<"$out2"
 
   echo "→ [$label] --force rebuilds every map"
   out3="$("$BIN" project index --force)"
-  echo "$out3" | grep -q "updated:"
+  grep -q "updated:" <<<"$out3"
 
   cd - >/dev/null
 }

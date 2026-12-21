@@ -47,16 +47,20 @@ remaining budget and resume from attempt N+1.
 ## Verification
 
 - `make lint` 0 issues.
+
 - `go test ./internal/devloop/...` — new tests cover state
   serialization round-trip, ListResumable, resume picks up at right
   attempt index.
+
 - Smoke:
-  ```
+
+  ```text
   harness loop "fix x" --agent fake-real --max-attempts 5 --budget-usd 0.10
   # Ctrl-C after attempt 2
   harness loop list                 # shows the run
   harness loop resume <run-id>      # picks up at attempt 3
   ```
+
 - Performance: state.json write < 5 ms (small JSON blob, < 4 KB).
 
 ## Risks + mitigation

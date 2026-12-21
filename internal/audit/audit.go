@@ -3,6 +3,7 @@
 package audit
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -132,7 +133,7 @@ func (f *FileSink) List(_ context.Context) ([]Event, error) {
 		return nil, err
 	}
 	var out []Event
-	dec := json.NewDecoder(jsonlReader(b))
+	dec := json.NewDecoder(bytes.NewReader(b))
 	for dec.More() {
 		var ev Event
 		if err := dec.Decode(&ev); err != nil {
@@ -143,25 +144,3 @@ func (f *FileSink) List(_ context.Context) ([]Event, error) {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].OccurredAt.After(out[j].OccurredAt) })
 	return out, nil
 }
-
-func jsonlReader(b []byte) *jsonlBuffer { return &jsonlBuffer{b: b} }
-
-type jsonlBuffer struct {
-	b []byte
-	i int
-}
-
-func (j *jsonlBuffer) Read(p []byte) (int, error) {
-	if j.i >= len(j.b) {
-		return 0, errEOF
-	}
-	n := copy(p, j.b[j.i:])
-	j.i += n
-	return n, nil
-}
-
-var errEOF = &eof{}
-
-type eof struct{}
-
-func (*eof) Error() string { return "EOF" }

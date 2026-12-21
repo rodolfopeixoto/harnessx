@@ -23,21 +23,27 @@ Sensors are **deterministic checks** that gate whether work produced by an agent
 Sensors with `OptionalTool: true` skip when the binary is missing — keeps CI green on minimal dev installs while the matrix runner still fails on tool errors when the binary is present.
 
 ### Go
+
 `go_format` (gofmt), `go_vet`, `go_test`, `go_staticcheck`, `go_golangci_lint`, `go_vuln` (govulncheck)
 
 ### Node / React / Next.js / Vite
+
 `node_eslint`, `node_prettier_check`, `node_typecheck` (tsc), `node_test` (npm test)
 
 ### Ruby / Rails
+
 `ruby_rubocop`, `ruby_rspec`, `ruby_brakeman`, `ruby_bundle_audit`
 
 ### Python
+
 `py_ruff`, `py_ruff_format`, `py_mypy`, `py_pytest`, `py_bandit`, `py_pip_audit`
 
 ### Rust
+
 `rust_fmt`, `rust_clippy`, `rust_test`, `rust_audit`
 
 ### Docker
+
 `docker_hadolint`
 
 ## Commands

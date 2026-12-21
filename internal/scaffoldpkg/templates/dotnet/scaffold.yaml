@@ -21,4 +21,4 @@ files:
 
 lint_command: "dotnet format --verify-no-changes"
 test_command: "dotnet test --nologo --verbosity quiet"
-run_command:  "dotnet run"
+run_command: "dotnet run"

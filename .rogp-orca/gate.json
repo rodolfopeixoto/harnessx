@@ -1,0 +1,17 @@
+{
+  "tests": {
+    "commands": [
+      "make coverage-gate",
+      "make build test-sh",
+      "make e2e-local",
+      "make dashboard-ci"
+    ]
+  },
+  "types": {
+    "commands": ["make dashboard-typecheck"]
+  },
+  "exclude": [
+    "testdata/**",
+    "Formula/harness.rb"
+  ]
+}

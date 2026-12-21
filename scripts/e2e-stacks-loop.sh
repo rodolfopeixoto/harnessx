@@ -48,7 +48,7 @@ for s in "${STACKS[@]}"; do
     echo "  ci skipped (no detectable tools, rc=$rc)"
     skip=$((skip+1))
   fi
-  rm -rf "$dir/.harness" "$dir/node_modules" "$dir/vendor" "$dir/.venv" "$dir/venv" "$dir/build" "$dir/target" "$dir/_build" "$dir/deps" "$dir/bin" "$dir/obj" 2>/dev/null || true
+  rm -rf "${dir:?}/.harness" "${dir:?}/node_modules" "${dir:?}/vendor" "${dir:?}/.venv" "${dir:?}/venv" "${dir:?}/build" "${dir:?}/target" "${dir:?}/_build" "${dir:?}/deps" "${dir:?}/bin" "${dir:?}/obj" 2>/dev/null || true
 done
 
 echo

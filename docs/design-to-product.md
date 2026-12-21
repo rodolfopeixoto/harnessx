@@ -4,7 +4,7 @@ Ingest a Claude Design ZIP (or folder/prototype), produce **React parity first**
 
 ## Workflow
 
-```
+```text
 harness design-to-product "<prompt>" [--source <zip|folder>]
 ```
 
@@ -39,7 +39,7 @@ Backend-required heuristic: page path or interactions include `auth`, `signup`, 
 
 ## Outputs
 
-```
+```text
 .harness/product/
 ├── design-manifest.json
 ├── feature-map.json

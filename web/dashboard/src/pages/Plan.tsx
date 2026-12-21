@@ -62,8 +62,8 @@ export function PlanPage() {
 
       <Card title="Risks">
         <ul data-testid="plan-risks" style={{ margin: 0, paddingLeft: 18 }}>
-          {SAMPLE_RISKS.map((r, i) => (
-            <li key={i} style={{ fontSize: 13, marginBottom: 4 }}>{r}</li>
+          {SAMPLE_RISKS.map((r) => (
+            <li key={r} style={{ fontSize: 13, marginBottom: 4 }}>{r}</li>
           ))}
         </ul>
       </Card>
@@ -78,10 +78,10 @@ export function PlanPage() {
 
       <Card title="Decisions">
         <div data-testid="plan-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button data-testid="plan-approve-action" onClick={approve} style={{ padding: "8px 14px", borderRadius: 6, background: "#15803D", color: "white", border: "none", cursor: "pointer" }}>Approve plan</button>
-          <button data-testid="plan-request-action" onClick={request} style={{ padding: "8px 14px", borderRadius: 6, background: "#B91C1C", color: "white", border: "none", cursor: "pointer" }}>Request changes</button>
-          <button data-testid="plan-cheaper-action" onClick={cheaper} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Cheaper plan</button>
-          <button data-testid="plan-safer-action" onClick={safer} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Safer plan</button>
+          <button type="button" data-testid="plan-approve-action" onClick={approve} style={{ padding: "8px 14px", borderRadius: 6, background: "#15803D", color: "white", border: "none", cursor: "pointer" }}>Approve plan</button>
+          <button type="button" data-testid="plan-request-action" onClick={request} style={{ padding: "8px 14px", borderRadius: 6, background: "#B91C1C", color: "white", border: "none", cursor: "pointer" }}>Request changes</button>
+          <button type="button" data-testid="plan-cheaper-action" onClick={cheaper} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Cheaper plan</button>
+          <button type="button" data-testid="plan-safer-action" onClick={safer} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Safer plan</button>
         </div>
       </Card>
     </div>

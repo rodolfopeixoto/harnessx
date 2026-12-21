@@ -38,4 +38,4 @@ post_steps:
 
 lint_command: "npm run lint"
 test_command: "npm test -- --run"
-run_command:  "npm run dev"
+run_command: "npm run dev"

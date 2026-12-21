@@ -6,4 +6,4 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: npm_global
-    args: { package: "@anthropic-ai/claude-code" }
+    args: {package: "@anthropic-ai/claude-code"}

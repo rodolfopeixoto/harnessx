@@ -6,5 +6,5 @@ tool_output_token_limit = 12000
 command = "sh"
 args = ["-c", "f=\".rogp-orca/tools/rogp_context.py\"; for d in \"${CLAUDE_PROJECT_DIR:-}\" \"${GEMINI_PROJECT_DIR:-}\" \"${PLUGIN_ROOT:-}\" \"$PWD\"; do case \"$d\" in \"\"|/*) ;; *) d=\"$PWD/$d\";; esac; while [ -n \"$d\" ]; do [ -f \"$d/$f\" ] && exec python3 \"$d/$f\" mcp; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done; done; echo \"rogp-context: $f não encontrado a partir de $PWD; hook ignorado\" >&2; exit 0"]
 startup_timeout_sec = 30
-tool_timeout_sec = 180
+tool_timeout_sec = 1800
 # <<< rogp-context <<<

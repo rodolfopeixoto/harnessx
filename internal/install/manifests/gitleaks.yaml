@@ -6,7 +6,7 @@ probe:
   version_args: ["version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: gitleaks }
+    platform: {os: [darwin]}
+    args: {package: gitleaks}
   - kind: go_install
-    args: { package: github.com/gitleaks/gitleaks/v8 }
+    args: {package: github.com/gitleaks/gitleaks/v8}

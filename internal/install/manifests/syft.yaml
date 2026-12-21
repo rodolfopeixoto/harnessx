@@ -6,8 +6,8 @@ probe:
   version_args: ["version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: syft }
+    platform: {os: [darwin]}
+    args: {package: syft}
   - kind: brew
-    platform: { os: [linux] }
-    args: { package: syft }
+    platform: {os: [linux]}
+    args: {package: syft}

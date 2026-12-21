@@ -1,4 +1,5 @@
 # Entrega de software
+
 Objetivo concreto:
 Produto, versão e fluxo afetado:
 Artefato esperado:

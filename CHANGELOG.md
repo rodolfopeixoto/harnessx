@@ -44,8 +44,6 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
 
 ### Fixed
 
-### Fixed
-
 - **BUG 1 — chat REPL adapter-switch heuristic.** Typing `use kimi`,
   `harness use kimi`, `switch to codex`, `change adapter to gemini`,
   or `model claude-3-opus` inside `harness chat` no longer bills a
@@ -217,8 +215,8 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
   lands without manually editing JSON.
 - **Onboarding wizard — Docker scaffold:** detects go / python / node
   via `go.mod` / `pyproject.toml`/`requirements.txt` / `package.json`,
-  writes a `Dockerfile` (distroless go, python:3.12-slim, node:20-alpine)
-  + `docker-compose.yml` with the mandatory `mem_limit: 2g`,
+  writes a `Dockerfile` (distroless go, python:3.12-slim, node:20-alpine) +
+  `docker-compose.yml` with the mandatory `mem_limit: 2g`,
   `memswap_limit: 2g`, `cpus: '2.0'` triple from the resource-management
   rule. Existing files are never overwritten.
 
@@ -371,7 +369,7 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
   handling, render+clear, idempotent clear, nil-writer safety,
   and the row cap.
 - **`harness drive --features <file.md>`** chains a backlog: one
-  prompt per non-empty/non-comment line, leading `- ` or `* `
+  prompt per non-empty/non-comment line, leading dash or asterisk
   bullet stripped. `--continue-on-fail` keeps going after a
   failed feature and surfaces the count at the end. Header for
   every feature: `=== feature i/N ===`. 4 unit tests cover file
@@ -416,8 +414,8 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
 - New `docs/TUTORIAL-TODOIST.md`: ~600-line walk that scaffolds two
   projects (`todoist-api`, `todoist-web`), drives five backend
   features (JWT auth, list CRUD, tasks with due/priority, tags
-  many-to-many, recurring rules) and three frontend features (lists
-  + tasks UI, task row, auth gate) entirely through `harness drive`.
+  many-to-many, recurring rules) and three frontend features (lists +
+  tasks UI, task row, auth gate) entirely through `harness drive`.
   Documents the heredoc + bracketed-paste flow for the multi-line
   prompts every feature uses, shows the expected per-step output,
   ends with a backup snapshot and the cheat sheet covering every
@@ -587,7 +585,8 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
 - **`/cost` is now a per-adapter table**. `Turn` gained `AdapterID`
   and `TaskTag` columns (omitempty, backwards compatible), `printCost`
   delegates to `aggregateCost` + `renderCostReport`. Output:
-  ```
+
+  ```text
   session 01KX…: 4 chat turns
     ADAPTER      TASK             TURNS       IN      OUT       COST
     claude       implementation       2     4310      812 $   0.1929
@@ -595,6 +594,7 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
     ───────────────────────────────────────────────────────────────
     TOTAL                             3     4460      892 $   0.1948
   ```
+
 - Three new unit tests cover `aggregateCost` grouping + ordering,
   the rendered table, and the empty-session case.
 
@@ -696,9 +696,9 @@ the cheap adapter prompt template is tuned.
   turn. New `internal/agents/yaml/stream_json.go` wraps the live
   writer for JSON-output adapters and emits one humanised line per
   significant event:
-    `• session ready` · `⋯ thinking…` · `● Read app/storage.py` ·
-    `● Write tests/test_products.py` · `$ pytest -q` ·
-    `» Done. 9/9 pass.` · `✓ Done. 9/9 pass.`
+  `• session ready` · `⋯ thinking…` · `● Read app/storage.py` ·
+  `● Write tests/test_products.py` · `$ pytest -q` ·
+  `» Done. 9/9 pass.` · `✓ Done. 9/9 pass.`
   The huge `system.init` envelope is swallowed; tool paths trim to
   their last two segments; unknown shapes fall back to a truncated
   raw-line passthrough so the user never sees nothing. Four unit
@@ -711,9 +711,9 @@ the cheap adapter prompt template is tuned.
   mutation). `repl.Options.Route(task)` plugs the existing
   `internal/router.Router` (with `router.Defaults`) into every chat
   turn:
-    - plain text → `implementation` chain (codex → claude → kimi …)
-    - `/recap` → `cheap_review` (gemini → kimi → codex …) so summaries
-      do not burn opus tokens.
+  - plain text → `implementation` chain (codex → claude → kimi …)
+  - `/recap` → `cheap_review` (gemini → kimi → codex …) so summaries
+    do not burn opus tokens.
   The header line now prints `[agent] calling <id> (<task>)…` so the
   user sees which model is doing what. Falls back to the pinned
   adapter when the route resolves to nothing registered. cmd_chat
@@ -1047,7 +1047,7 @@ the cheap adapter prompt template is tuned.
 - **`plan_scope` rejected every project metadata file** during a
   `harness ship` flow, so editing `.gitignore`, `Makefile`,
   `pyproject.toml`, `requirements.txt`, `ruff.toml`, `package.json`,
-  `Cargo.toml`, `go.mod`, …  failed the gate even when the user's
+  `Cargo.toml`, `go.mod`, … failed the gate even when the user's
   PLAN only declared the feature files. `Contract.InScope` now has
   an `alwaysInScope` allowlist for those files plus everything under
   `.harness/`. It also recognises trailing-slash patterns
@@ -1078,7 +1078,7 @@ the cheap adapter prompt template is tuned.
 ### Changed
 
 - **`harness orchestrate run` now streams each step's stdout/stderr**
-  with a `  [<role>] ` prefix while still recording the full output
+  with a `[<role>]` prefix while still recording the full output
   in the blackboard. Before, the user only saw
   `orchestrate: step N role=X` and the entire child output was
   buried in `blackboard.json`. Implemented via `io.MultiWriter` over
@@ -1179,7 +1179,7 @@ the cheap adapter prompt template is tuned.
 ### Tutorial
 
 - `docs/TUTORIAL-ECOMMERCE.md` shows the live agent stream output
-  (the `│ ` prefix the workflow injects) and documents the multi-line
+  (the `│` prefix the workflow injects) and documents the multi-line
   `harness chat` UX (F64).
 
 ## 2026-06-18 — v0.111.0 — Streaming + stack-aware coverage + loop UX (F56–F60)
@@ -1321,11 +1321,9 @@ Fixes raised during real end-to-end walkthrough of TUTORIAL-ECOMMERCE.md.
   filename, commits the scaffold before `harness ship`, points at
   `.harness/runs/` for run ids instead of the legacy `_do/` path.
 
-
-
 Fixes blocking the e-commerce tutorial walkthrough.
 
-### Fixes
+### Fixes (tutorial walkthrough)
 
 - `harness update` refuses downgrade unless `--force` (F32). Tag display
   normalised with `v` prefix on both `current:` and `target:` lines.
@@ -1510,8 +1508,6 @@ Implements Layer 3 of the "Code as Agent Harness" paper (arXiv 2605.18747): comp
 - **`internal/scaffoldpkg/`** mirrors the `hookpkg` / `mcppkg` pattern (embed.FS + List/Load/Apply). New languages = drop a directory under `templates/<lang>/`.
 - **Tutorial rewritten** (`docs/tutorial.md`): sections 2 + 3 replace the old "create dir + git init + harness init + project add" steps with the new one-liner flow.
 - **Deferred to v0.31 (P63 part 2)**: colored sectioned output + spinner, per-call budget breakdown table, `harness loop` deterministic LLM ⇒ lint/test ⇒ canonical-error-retry loop.
-
-
 
 ## 2026-06-15 — v0.29.1 — Single canonical docs/tutorial.md (drop versioned manuals)
 
@@ -1750,8 +1746,8 @@ Final audit: 34/34 passed, 0 console_error, 0 selector_missing, 0 layout_collaps
   runtime/containers.Lister). D5 two-key rule: policy match OR interactive y
   OR HARNESS_CLEANUP_I_UNDERSTAND=1. Every delete writes audit_event with
   sha256.
-- **P14 Coverage gates** — `coverage-gate.sh` (go), `coverage-web.sh` (vitest
-  + @vitest/coverage-v8), `coverage-shell.sh` (bashcov). CORE regex covers
+- **P14 Coverage gates** — `coverage-gate.sh` (go), `coverage-web.sh` (vitest +
+  @vitest/coverage-v8), `coverage-shell.sh` (bashcov). CORE regex covers
   every new pkg. Entry thresholds 50/55 with documented ratchet to 90 by v0.3.
 - **P15 Design System** — `web/dashboard/src/ds/`: tokens + strings + Badge,
   Card, EmptyState, Tabs, InspectorPanel, DataExplorer, Shell. App wired via
@@ -1812,8 +1808,8 @@ Install: `curl -fsSL https://raw.githubusercontent.com/rodolfopeixoto/harnessx/m
   reports **0 issues**.
 - Coverage gate: `scripts/coverage-gate.sh` + `scripts/coverage-aggregate.py`
   enforce global ≥ 35% / core ≥ 35% with a documented ratchet plan.
-- Supply-chain: `make licenses` runs `go-licenses` → `THIRD_PARTY_LICENSES.md`
-  + `NOTICE` + CSV; blocks AGPL/GPL/LGPL/SSPL/EUPL. `make sbom` produces
+- Supply-chain: `make licenses` runs `go-licenses` → `THIRD_PARTY_LICENSES.md` +
+  `NOTICE` + CSV; blocks AGPL/GPL/LGPL/SSPL/EUPL. `make sbom` produces
   CycloneDX 1.5 JSON via syft or stdlib-Python fallback.
 - Security: `make security` runs `govulncheck` advisory + `harness
   security-audit` (forbidden_files + forbidden_commands + secrets_scan +
@@ -1842,7 +1838,6 @@ Install: `curl -fsSL https://raw.githubusercontent.com/rodolfopeixoto/harnessx/m
 - AutoLSP: any of gopls / ruby-lsp / solargraph / pyright /
   basedpyright / rust-analyzer / typescript-language-server is spawned
   on demand when its binary + manifest are present.
-
 
 ## 2026-06-14 — Hardening 4: gopls LSP client
 

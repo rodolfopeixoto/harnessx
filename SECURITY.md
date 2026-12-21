@@ -11,8 +11,8 @@ supported for the duration noted in their release notes.
 
 Use one of:
 
-1. GitHub Security Advisories — https://github.com/ropeixoto/harnessx/security/advisories/new
-2. Email — security@harnessx.dev (PGP optional)
+1. GitHub Security Advisories — <https://github.com/ropeixoto/harnessx/security/advisories/new>
+2. Email — <security@harnessx.dev> (PGP optional)
 
 We will acknowledge receipt within 72 hours and aim to publish a fix or
 mitigation within 14 days. Coordinated disclosure timelines are

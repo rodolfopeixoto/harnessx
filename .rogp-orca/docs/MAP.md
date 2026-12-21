@@ -40,17 +40,34 @@ Onde está cada coisa. Os caminhos são relativos à raiz do repositório. A doc
 
 ## Verificação
 
+Tudo roda localmente; o repositório não tem `.github/workflows/`. O manual é `.rogp-orca/procedures/LOCAL_GATE.md`.
+
 | Verificação | Comando | Definição |
 |---|---|---|
+| Portão local (testes, lint, tipos, segurança) | `python3 .rogp-orca/tools/verify.py` (o mesmo que `make ci`) | `.rogp-orca/gate.json`, `.rogp-orca/tools/verify.py` |
+| Ferramentas, hooks e configs de lint | `python3 .rogp-orca/tools/verify.py setup` (`setup --check` só confere) | `.rogp-orca/tools/local_gate/` |
+| Testes Go com race e limites de cobertura | `make coverage-gate` (no portão) | `scripts/coverage-gate.sh` |
+| Testes de shell | `make build test-sh` (no portão) | `scripts/tests/run-all.sh` |
+| E2E sem Docker | `make e2e-local` (no portão) | `Makefile` alvo `e2e-local` |
+| E2E que exigem o daemon Docker | `make e2e-docker` (fora do portão; rode quando tocar contêineres) | `Makefile` alvo `e2e-docker` |
+| Dashboard: testes e tipos | `make dashboard-ci`, `make dashboard-typecheck` (no portão) | `web/dashboard/package.json` |
+| Lint Go | `make lint` (golangci-lint do PATH ou o fixado pelo portão) | `.golangci.yml` |
 | Rápida (vet, testes com race, build) | `make check` | `Makefile` alvo `check` |
-| Gate de merge (CI local) | `make ci` | `Makefile` alvo `ci` |
-| E2E de fase | `make e2e-all`, `scripts/e2e-phase*.sh` | `Makefile` alvo `e2e-all` |
-| Testes de shell | `make test-sh` → `scripts/tests/run-all.sh` | `Makefile` alvo `test-sh` |
-| Cobertura | `make coverage-gate`, `make coverage-shell`, `make coverage-web` | `scripts/coverage-*.sh` |
-| Segurança e licenças | `make security`, `make licenses`, `make vulncheck` | `scripts/security-gate.sh`, `scripts/license-gate.sh` |
-| Dashboard | `make dashboard-install dashboard-build dashboard-test` | `Makefile` |
-| Hooks de Git do projeto | `make install-hooks` (pre-commit, commit-msg, pre-push) | `scripts/git-hooks/`, `CONTRIBUTING.md` |
-| Release | `VERSION=vX.Y.Z make cd` | `CONTRIBUTING.md` ("Releases (local-only)") |
+| Licenças e SBOM | `make licenses`, `make sbom` | `scripts/license-gate.sh` |
+| Hooks de Git do projeto | `make install-hooks` (pre-commit, commit-msg, pre-push, já com o bloco do portão) | `scripts/git-hooks/`, `CONTRIBUTING.md` |
+
+Fora do lint e do SAST por decisão registrada no `gate.json`: `testdata/**` (fixtures de teste, inclusive código propositalmente ruim) e `Formula/harness.rb` (gerado por `scripts/gen-brew-formula.sh`; o que se verifica é o gerador). Os segredos continuam varrendo tudo.
+
+## Release e distribuição sem Actions
+
+O HarnessX é um binário de linha de comando, sem serviço implantado: não há deploy em servidor nem Dokploy. A release acontece na máquina do mantenedor:
+
+1. `git checkout main && git pull --ff-only`, crie a tag `vX.Y.Z`.
+2. `VERSION=vX.Y.Z make cd`: instala e compila o dashboard, roda o portão (`make ci`), gera licenças, SBOM e `dist/harness-<os>-<arch>.tar.gz` com `.sha256`.
+3. Publique os arquivos de `dist/` como release do GitHub (`gh release create vX.Y.Z dist/*.tar.gz dist/*.zip dist/*.sha256`) e regenere a fórmula com `scripts/gen-brew-formula.sh vX.Y.Z > Formula/harness.rb`.
+4. `scripts/install.sh` baixa a release mais recente; não há outro passo automático.
+
+Sem tag alcançável, `make build` mantém a versão de `internal/version/version.go`; com tag, injeta a tag.
 
 ## Histórico e trabalho em curso
 

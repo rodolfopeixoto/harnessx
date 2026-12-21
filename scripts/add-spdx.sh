@@ -7,7 +7,7 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 header='// SPDX-License-Identifier: MIT'
 
 while IFS= read -r f; do
-  if head -1 "$f" | grep -q 'SPDX-License-Identifier'; then continue; fi
+  if grep -q 'SPDX-License-Identifier' <<<"$(head -1 "$f")"; then continue; fi
   tmp="${f}.spdx.tmp"
   { echo "$header"; echo; cat "$f"; } > "$tmp"
   mv "$tmp" "$f"

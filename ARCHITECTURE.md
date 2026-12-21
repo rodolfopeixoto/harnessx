@@ -5,7 +5,7 @@ Local-first runtime built on three layers (per arXiv 2605.18747
 
 ## Layer cake
 
-```
+```text
 Layer 3 — Composability        cmd/harness/cmd_do.go, cmd_flow.go, cmd_loop.go
                                internal/flowpkg, internal/devloop, internal/critic
 
@@ -19,7 +19,8 @@ Layer 1 — Executability        internal/execution, internal/adapters, internal
 ## Dataflow per command
 
 ### `harness do <prompt>`
-```
+
+```text
 prompt → router.Pick(strengths) → adapter.Run → execution.Result
        → critic.Review (diff routed to critic strengths)
        → sensors.Scan (secrets, lint, tests, multimodal)
@@ -29,7 +30,8 @@ prompt → router.Pick(strengths) → adapter.Run → execution.Result
 ```
 
 ### `harness loop`
-```
+
+```text
 watcher → devloop.Step → executor → sensors gate
        → checkpoint .harness/runs/_loop/<id>/state.json
        → resume via cmd_loop resume <id>
@@ -37,7 +39,8 @@ watcher → devloop.Step → executor → sensors gate
 ```
 
 ### `harness flow apply <name>`
-```
+
+```text
 flowpkg.Load → validate phases → for each phase:
    deterministic → runShell (60s default timeout)
    llm          → cmd_do dispatch (router + critic)
@@ -47,7 +50,7 @@ flowpkg.Load → validate phases → for each phase:
 
 ## Persistence layout
 
-```
+```text
 .harness/
 ├── audit/               events.jsonl (replay log)
 │   └── approvals.jsonl  autonomy approvals history

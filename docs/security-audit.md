@@ -50,7 +50,7 @@ dependency).
 If a CVE must be waived (false positive, no fix available), document
 it here:
 
-```
+```text
 GO-YYYY-NNNN  module  rationale  reviewer  expiry
 ```
 

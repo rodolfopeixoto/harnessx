@@ -6,12 +6,31 @@ PKGS  := ./...
 # gvm leaves a stale GOROOT in some shells; unset it so brew/system Go works.
 export GOROOT :=
 
+# Git hooks run with GIT_DIR, GIT_INDEX_FILE etc. pointing at the real
+# repository (in a linked worktree too). Tests, e2e scripts and the
+# harness binary create throwaway repos with `git init/commit/config`;
+# inheriting those variables would make them act on this repository.
+# List from `git rev-parse --local-env-vars`.
+GIT_LOCAL_ENV_VARS := GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS \
+  GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE \
+  GIT_GRAFT_FILE GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX \
+  GIT_SHALLOW_FILE GIT_COMMON_DIR
+unexport $(GIT_LOCAL_ENV_VARS)
+
+# git-env: prints the git-local variables recipes see (regression hook for
+# scripts/tests/test-git-env-isolation.sh).
+git-env:
+	@env | grep -E '^($(subst $(eval) ,|,$(strip $(GIT_LOCAL_ENV_VARS))))=' || true
+
 # Version stamping for `make release` (override via env: VERSION=v1.2.3 make release).
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Without a reachable tag (fresh clone, feature branch cut from develop)
+# VERSION stays empty and the binary keeps internal/version.Version, so
+# `harness version` always prints a semver instead of a bare commit hash.
+VERSION ?= $(shell git describe --tags --dirty 2>/dev/null)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w \
-  -X github.com/ropeixoto/harnessx/internal/version.Version=$(VERSION) \
+  $(if $(VERSION),-X github.com/ropeixoto/harnessx/internal/version.Version=$(VERSION)) \
   -X github.com/ropeixoto/harnessx/internal/version.Commit=$(COMMIT) \
   -X github.com/ropeixoto/harnessx/internal/version.Date=$(DATE)
 
@@ -19,11 +38,12 @@ LDFLAGS := -s -w \
 # to slice down: `PLATFORMS="darwin/arm64" make release`.
 PLATFORMS ?= darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 
-.PHONY: all build test test-short vet lint fmt tidy check ci cd release \
-        e2e e2e-all e2e-tutorial bench coverage coverage-gate security licenses sbom \
+.PHONY: git-env all build test test-short vet lint fmt tidy check ci cd release \
+        e2e e2e-all e2e-local e2e-docker e2e-tutorial bench coverage coverage-gate security licenses sbom \
         profile-mem profile-cpu vulncheck \
         clean install-hooks uninstall-hooks \
         dashboard-install dashboard-dev dashboard-build dashboard-test \
+        dashboard-deps dashboard-ci dashboard-typecheck \
         help
 
 audit-solid:
@@ -47,8 +67,9 @@ help:
 	@echo
 	@echo "Most common targets:"
 	@echo "  make check           vet + race tests + build"
-	@echo "  make e2e-all         run every scripts/e2e-phase*.sh in order"
-	@echo "  make ci              full local CI gate (lint + coverage-gate + tests + e2e)"
+	@echo "  make e2e-local       e2e that run without Docker (part of the gate)"
+	@echo "  make e2e-docker      e2e that need a Docker daemon (outside the gate)"
+	@echo "  make ci              local gate: python3 .rogp-orca/tools/verify.py"
 	@echo "  make cd              local CD: ci + dashboard build + security + licenses + sbom + release"
 	@echo "  make release         multi-arch cross-build into dist/ + SHA-256 sums"
 	@echo "  make bench           run benchmarks (./internal/...)"
@@ -73,13 +94,18 @@ test-short:
 vet:
 	$(GO) vet $(PKGS)
 
+# golangci-lint from PATH, else the pinned copy installed by the local
+# gate (`python3 .rogp-orca/tools/verify.py setup`). Missing linter fails
+# instead of silently degrading to `go vet`. Several worktrees share this
+# machine, so concurrent runs wait on golangci-lint's lock instead of failing.
+GOLANGCI_LINT ?= $(or $(shell command -v golangci-lint 2>/dev/null),$(lastword $(wildcard $(or $(ROGP_GATE_HOME),$(HOME)/.cache/rogp-gate)/bin/golangci-lint-*/golangci-lint)))
+
 lint:
-	@if command -v golangci-lint >/dev/null; then \
-	  golangci-lint run; \
-	else \
-	  echo "golangci-lint not installed; running go vet only"; \
-	  $(GO) vet $(PKGS); \
+	@if [ -z "$(GOLANGCI_LINT)" ]; then \
+	  echo "golangci-lint not found: run 'python3 .rogp-orca/tools/verify.py setup' or put it on PATH"; \
+	  exit 1; \
 	fi
+	$(GOLANGCI_LINT) run --allow-serial-runners
 
 fmt:
 	$(GO) fmt $(PKGS)
@@ -127,8 +153,10 @@ scaffold-fmt:
 		"$$RUFF" format $$dir/app $$dir/tests 2>/dev/null || true; \
 	done
 
-# ci: full local CI gate. Wired to the pre-push hook by `make install-hooks`.
-ci: lint check coverage-gate coverage-shell test-sh e2e-all e2e-tutorial
+# ci: the local gate (tests, lint, types, security) — the same run the
+# pre-push hook does. Project steps are declared in .rogp-orca/gate.json.
+ci:
+	python3 .rogp-orca/tools/verify.py
 
 # vulncheck: govulncheck against all packages. Fails the gate on any
 # module with a known GHSA/GO-YYYY-NNNN. Waivers live in SECURITY.md.
@@ -228,8 +256,22 @@ release: build
 e2e: build
 	bash scripts/e2e-phase1.sh
 
-e2e-all: build
-	@for s in scripts/e2e-phase*.sh; do \
+e2e-all: e2e-local e2e-docker
+
+# E2E that talk to a Docker daemon (container detectors, runtime
+# inventory). They stay out of the local gate because the gate must run on
+# machines without Docker access; run them when a change touches containers.
+E2E_DOCKER := scripts/e2e-phase13.sh
+E2E_LOCAL  := $(filter-out $(E2E_DOCKER),$(sort $(wildcard scripts/e2e-phase*.sh)))
+
+e2e-local: build
+	@for s in $(E2E_LOCAL) scripts/e2e-tutorial.sh; do \
+	  echo "=== $$s ==="; \
+	  bash "$$s" || exit 1; \
+	done
+
+e2e-docker: build
+	@for s in $(E2E_DOCKER); do \
 	  echo "=== $$s ==="; \
 	  bash "$$s" || exit 1; \
 	done
@@ -258,7 +300,7 @@ uninstall-hooks:
 	done
 
 dashboard-install:
-	cd web/dashboard && npm install
+	cd web/dashboard && npm ci --no-audit --no-fund
 
 dashboard-dev:
 	cd web/dashboard && npm run dev
@@ -268,3 +310,13 @@ dashboard-build:
 
 dashboard-test:
 	cd web/dashboard && npm test -- --run
+
+# dashboard-ci / dashboard-typecheck: gate entry points; install from the
+# lockfile only when node_modules is missing.
+dashboard-deps:
+	@[ -d web/dashboard/node_modules ] || $(MAKE) dashboard-install
+
+dashboard-ci: dashboard-deps dashboard-test
+
+dashboard-typecheck: dashboard-deps
+	cd web/dashboard && npx tsc -b --noEmit

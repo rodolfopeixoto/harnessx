@@ -134,6 +134,11 @@ func InstallHooks(root string, hooks []string, force bool) ([]string, error) {
 		if err := os.WriteFile(dst, spec.body, hookFileMode); err != nil {
 			return installed, fmt.Errorf("write %s: %w", spec.name, err)
 		}
+		// WriteFile applies the umask (0o077 leaves 0o700) and keeps the
+		// mode of an existing file; hooks must end up with hookFileMode.
+		if err := os.Chmod(dst, hookFileMode); err != nil {
+			return installed, fmt.Errorf("chmod %s: %w", spec.name, err)
+		}
 		installed = append(installed, dst)
 	}
 	return installed, nil

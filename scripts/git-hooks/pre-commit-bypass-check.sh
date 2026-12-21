@@ -31,7 +31,8 @@ log_dir="$(git rev-parse --show-toplevel)/.harness/logs"
 mkdir -p "$log_dir"
 ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 user="$(git config user.email 2>/dev/null || echo unknown)"
-hooks="$(IFS=,; echo "${skipped[*]}")"
+hooks="$(printf '%s,' "${skipped[@]}")"
+hooks="${hooks%,}"
 # minimal JSON — quote reason via python for safety when jq is absent
 escaped_reason="$(printf '%s' "$reason" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 printf '{"ts":"%s","user":"%s","hooks_skipped":"%s","reason":"%s","hook":"pre-commit"}\n' \

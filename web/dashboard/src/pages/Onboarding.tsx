@@ -34,7 +34,7 @@ export function OnboardingPage() {
           ))}
         </ol>
         <div style={{ marginTop: 12 }}>
-          <button data-testid="onboarding-next-action" onClick={advance} style={{ padding: "8px 14px", borderRadius: 6, background: "#4338CA", color: "white", border: "none", cursor: "pointer" }}>
+          <button type="button" data-testid="onboarding-next-action" onClick={advance} style={{ padding: "8px 14px", borderRadius: 6, background: "#4338CA", color: "white", border: "none", cursor: "pointer" }}>
             {step < STEPS.length - 1 ? "Next step" : "Restart"}
           </button>
         </div>

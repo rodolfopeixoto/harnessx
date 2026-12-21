@@ -6,13 +6,13 @@ Procedimentos para o trabalho recorrente deste repositório. Cada seção é car
 
 Quando usar: antes de abrir ou atualizar qualquer PR. Não existe GitHub Actions; a evidência é local.
 
-1. Num clone limpo, rode `make dashboard-install && make dashboard-build`. O `go vet` falha com `pattern all:dist: no matching files found` se `web/dashboard/dist/` não existir.
-2. Rode `make check` (vet, `go test -race -cover ./...` e build) e depois `make ci` (lint, check, gates de cobertura, `test-sh`, `e2e-all` e `e2e-tutorial`).
-3. Se mudou a superfície da CLI, confirme que o `scripts/e2e-phase*.sh` correspondente cobre o comando.
-4. Cole no PR os comandos e o resumo da saída: alvos verdes, cobertura e duração. Um alvo vermelho entra como pendência, com a saída.
+1. Rode `python3 .rogp-orca/tools/verify.py setup --check` e confirme 0 pendências (ferramentas, hooks e configurações de lint).
+2. Rode `python3 .rogp-orca/tools/verify.py`. Os comandos do projeto estão em `.rogp-orca/gate.json`: `make coverage-gate` (testes com race e limites de cobertura), `make build test-sh`, `make e2e-local`, `make dashboard-ci` e, nos tipos, `make dashboard-typecheck`. O kit soma lint de todas as linguagens (golangci-lint pelo `make lint`), segredos, SAST e dependências.
+3. Se mudou a superfície da CLI, confirme que o `scripts/e2e-phase*.sh` correspondente cobre o comando. Os e2e que precisam do daemon Docker ficam em `make e2e-docker`, fora do portão; rode-os quando a mudança tocar contêineres.
+4. Cole no PR o resumo do `verify.py` (passos ok e falhos) e o `setup --check`. Um passo vermelho entra como pendência, com a saída.
 
-Prova de aceite: PR com os comandos e as saídas resumidas de `make ci`, todos os alvos verdes.
-Armadilhas: usar `HARNESS_SKIP_CI=1` sem `HARNESS_BYPASS_REASON`, porque o hook bloqueia e o uso fica auditado em `.harness/logs/gate-bypass.jsonl`; tratar `make check` como gate de merge.
+Prova de aceite: `verify.py status` sai com 0 e o checkpoint traz a entrada `gate` com exit 0 no HEAD.
+Armadilhas: usar `--no-verify`; dispensar achado sem justificativa no próprio arquivo; tratar `make check` como gate de merge.
 
 ## adicionar-sensor
 

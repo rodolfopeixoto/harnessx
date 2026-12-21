@@ -6,7 +6,7 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: pip_user
-    args: { package: "kimi-cli" }
+    args: {package: "kimi-cli"}
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: "kimi-cli" }
+    platform: {os: [darwin]}
+    args: {package: "kimi-cli"}

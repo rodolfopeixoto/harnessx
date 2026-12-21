@@ -1,0 +1,14 @@
+# Padrão do portão local ROGP. Edite à vontade: o kit não sobrescreve.
+[global]
+# Comprimento de linha (MD013) é estilo: os documentos do kit usam um parágrafo por linha.
+disable = ["MD013"]
+
+[per-file-ignores]
+# CLAUDE.md e GEMINI.md só importam o AGENTS.md (`@./AGENTS.md`): não são documentos com título.
+"CLAUDE.md" = ["MD041"]
+"GEMINI.md" = ["MD041"]
+"**/CLAUDE.md" = ["MD041"]
+"**/GEMINI.md" = ["MD041"]
+# Fragmentos de prompt das skills embutidas: começam com metadados em
+# comentário HTML e são concatenados sob o título que o produto gera.
+"internal/skillpkg/templates/*.md" = ["MD041"]

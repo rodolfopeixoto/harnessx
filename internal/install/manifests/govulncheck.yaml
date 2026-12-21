@@ -6,4 +6,4 @@ probe:
   version_args: ["-version"]
 strategies:
   - kind: go_install
-    args: { package: golang.org/x/vuln/cmd/govulncheck }
+    args: {package: golang.org/x/vuln/cmd/govulncheck}

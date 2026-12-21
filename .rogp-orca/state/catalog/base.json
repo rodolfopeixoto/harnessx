@@ -24,6 +24,25 @@
       "index": [
         "knowledge/"
       ]
+    },
+    "verificar-entrega": {
+      "read": [
+        "procedures/LOCAL_GATE.md#verificar-entrega"
+      ],
+      "tools": [
+        "tools/verify.py"
+      ],
+      "index": [
+        "decisions/"
+      ]
+    },
+    "migrar-actions": {
+      "read": [
+        "procedures/LOCAL_GATE.md#migrar-actions"
+      ],
+      "tools": [
+        "tools/verify.py"
+      ]
     }
   },
   "tasks": {
@@ -86,6 +105,24 @@
       ],
       "queries": [
         "lição correção aprendizado"
+      ]
+    },
+    "verificar-entrega": {
+      "description": "Rodar o portão local (testes, lint, tipos e segurança) antes de declarar o trabalho pronto e corrigir o que falhar.",
+      "resources": [
+        "verificar-entrega"
+      ],
+      "queries": [
+        "portão local verificação testes lint segurança"
+      ]
+    },
+    "migrar-actions": {
+      "description": "Migrar workflows do GitHub Actions para o portão local e remover .github/workflows.",
+      "resources": [
+        "migrar-actions"
+      ],
+      "queries": [
+        "GitHub Actions workflow portão local"
       ]
     }
   }

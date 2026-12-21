@@ -40,8 +40,8 @@ export function StakeholderPage() {
         {groups.map((g) => (
           <Card key={g.status} title={`${g.status} (${g.items.length})`}>
             <ul data-testid={`stakeholder-${g.status}-list`} style={{ margin: 0, paddingLeft: 18 }}>
-              {g.items.map((it, idx) => (
-                <li key={idx} style={{ marginBottom: 6, fontSize: 13 }}>
+              {g.items.map((it) => (
+                <li key={it.label} style={{ marginBottom: 6, fontSize: 13 }}>
                   <Badge tone={tone(g.status)} dot>{g.status}</Badge>
                   <strong style={{ marginLeft: 6 }}>{it.label}</strong>
                   <div style={{ color: "#64748B", marginLeft: 6 }}>{it.note}</div>

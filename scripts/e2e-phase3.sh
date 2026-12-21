@@ -31,7 +31,7 @@ echo "→ agent list (project override)"
 "$BIN" agent list | grep -E "fake\s+.*\.harness/config/agents/fake\.yaml"
 
 echo "→ agent discover fake-cli"
-"$BIN" agent discover fake-cli | grep -q "^id: fake$"
+grep -q "^id: fake$" <<<"$("$BIN" agent discover fake-cli)"
 
 echo "→ agent certify fake --skip-run"
 "$BIN" agent certify fake --skip-run | tee /tmp/hx-cert.txt

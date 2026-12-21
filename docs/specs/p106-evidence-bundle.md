@@ -56,11 +56,14 @@ verification, not pass.
 ## Verification
 
 - `make lint` 0 issues.
+
 - `go test -cover ./internal/sensors/... ./internal/devloop/...` —
   new tests for `MakeBundle`, populated-bundle scanners, and the
   `checkVerification` gate.
+
 - Smoke:
-  ```
+
+  ```text
   harness sensor run secrets_scan --root .   # shows verified count
   harness loop "intentionally low-confidence task" \
       --agent fake-real --apply --max-attempts 2

@@ -3,11 +3,12 @@
 ## Baseline
 
 Before: 20 SOLID violations on develop.
-After:  2 SOLID violations remaining (both in `internal/repl/repl.go`).
+After: 2 SOLID violations remaining (both in `internal/repl/repl.go`).
 
 ## Waived
 
 ### `internal/repl/repl.go`
+
 - **loc**: 1829 > 400
 - **fan-out**: 23 > 15
 
@@ -16,10 +17,10 @@ holds tightly-coupled state (session, turns, command dispatch, streaming
 render, slash commands, autocomplete, key handling, history). A safe split
 requires:
 
-  1. Extracting `Session` + persistence into `session.go`.
-  2. Extracting slash-command handlers into per-command files.
-  3. Extracting render pipeline (streaming, UI, tabwriter) into `render.go`.
-  4. Extracting input/history/keybinding into `input.go`.
+1. Extracting `Session` + persistence into `session.go`.
+2. Extracting slash-command handlers into per-command files.
+3. Extracting render pipeline (streaming, UI, tabwriter) into `render.go`.
+4. Extracting input/history/keybinding into `input.go`.
 
 Each step touches package-internal state that the tests currently exercise
 via the public REPL entry, so a naive move-and-forward risks breaking the

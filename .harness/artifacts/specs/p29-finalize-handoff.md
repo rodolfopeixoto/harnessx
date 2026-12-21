@@ -18,8 +18,8 @@ wires MCP/Hook scanners into Catalog tabs, adds visual-diff scaffold.
 
 ## Deferred to P30
 
-- Pixelmatch visual diff against handoff (handoff prototype is HTML/JS
-  + reactive, not directly screenshot-comparable without a captured
+- Pixelmatch visual diff against handoff (handoff prototype is HTML/JS +
+  reactive, not directly screenshot-comparable without a captured
   reference fixture set).
 - Inspector tabs per entity (Sensor 7/Agent 7/MCP 7/Hook 6/Memory 5/
   Context 7).

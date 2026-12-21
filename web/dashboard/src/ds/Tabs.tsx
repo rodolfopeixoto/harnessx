@@ -29,7 +29,7 @@ export function Tabs({ tabs, defaultTab }: Props) {
         {tabs.map((t) => {
           const isActive = t.id === active;
           return (
-            <button
+            <button type="button"
               key={t.id}
               role="tab"
               aria-selected={isActive}

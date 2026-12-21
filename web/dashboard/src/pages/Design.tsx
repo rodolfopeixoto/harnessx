@@ -25,7 +25,7 @@ export function DesignPage() {
             </tr>
           </thead>
           <tbody>
-            {pages.map((p: any) => (
+            {pages.map((p) => (
               <tr key={p.id}>
                 <td>{p.id}</td>
                 <td>

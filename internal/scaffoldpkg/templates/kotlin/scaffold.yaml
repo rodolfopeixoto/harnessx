@@ -21,4 +21,4 @@ files:
 
 lint_command: "gradle -q ktlintCheck"
 test_command: "gradle -q test"
-run_command:  "gradle -q run"
+run_command: "gradle -q run"

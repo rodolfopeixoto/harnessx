@@ -1,0 +1,28 @@
+# GATE-001 Portão local obrigatório no lugar do GitHub Actions
+
+- **Data e estado:** 2026-12-20 · aceito. Regra de Rodolfo Peixoto (dono) em 20/12: "nunca use em nenhum projeto o GitHub Actions, sempre rodar local, ter testes automatizáveis, sempre ter testes automáticos, lint para tudo e segurança analisar sempre tudo".
+- **Contexto e alternativas:** a verificação precisa rodar sempre, em todo projeto ROGP, sem depender de alguém lembrar e sem serviço externo. Alternativas consideradas:
+  - **GitHub Actions ou outro CI hospedado:** proibido pela regra. Além disso, o resultado chega depois do push e depende de serviço e minutos de terceiros.
+  - **Framework `pre-commit` (Python):** baixa os hooks de repositórios Git na primeira execução e fixa por tag, não por hash. Também não sabe reaproveitar os scripts do projeto nem falar com os agentes e com o checkpoint.
+  - **Husky ou lefthook:** dependem de Node ou de binário extra por projeto, ficam versionados no projeto e não sabem nada de segurança nem de agentes.
+  - **Só instrução em AGENTS.md:** depende de o agente obedecer, e nada acontece quando ele esquece.
+  - **Portão do próprio kit (escolhido).**
+- **Decisão e justificativa:**
+  - **Interface:** um comando, `python3 .rogp-orca/tools/verify.py`, com a ordem fixa testes → lint → tipos → segurança, e saída diferente de zero em qualquer falha. O mesmo código atende a pessoa, os hooks do Git, os hooks dos agentes e a ferramenta MCP `run_verification`.
+  - **Detecção:** o portão descobre a stack (Python, Node com pnpm, npm, yarn ou bun, Ruby, Go, Rust, Docker, Shell, Terraform, YAML, JSON, TOML e Markdown). Ele reaproveita, nesta ordem, `gate.json`, Makefile, scripts do package.json e a ferramenta da linguagem. Um comando de lint do projeto cobre as linguagens que ele cita, e o kit lineia as demais. Nada roda duas vezes.
+  - **Estágios:** `pre-commit` rápido (lint e segredos do que foi preparado) e `pre-push` completo. O setup instala os dois. O autosetup (post-merge, post-checkout, post-rewrite) os reinstala depois de cada atualização do kit. O bloco do kit entra logo depois do `#!`, para que um `exit` do projeto não o pule. Como os hooks valem para todas as worktrees do repositório, uma worktree numa branch anterior ao kit, ou com o kit numa revisão anterior ao portão (o manifesto rastreado não lista o portão), recebe um aviso explícito de que o portão não rodou e de como atualizar, em vez de ter o commit travado; só a instalação quebrada (manifesto lista o portão e o `verify.py` falta) reprova. O `pre-push` só aceita enviar o HEAD com a árvore rastreada limpa, porque o portão valida a árvore e não um commit arbitrário.
+  - **Agentes:** no fim do turno, se há alterações ou commits não enviados que o portão não aprovou (HEAD e impressão digital da árvore), o hook pede ao agente para rodar o portão. O pedido sai uma vez por estado e por sessão e nunca quando o cliente já continua por um hook, como no Stop e no AfterAgent de CONTEXT-004.
+  - **Evidência:** cada rodada vai para `evidence.jsonl` (tipo `gate`) e daí para o bloco "## Evidência" do checkpoint (CONTEXT-005).
+  - **Sem testes, sem silêncio:** projeto sem teste detectado ou declarado gera pendência no `setup --check` e reprova o portão (`tests:ausentes`). `gate.json` não pode pular segurança nem a falta de testes.
+  - **Sem Actions:** `.github/workflows/` gera pendência e reprova o portão (`lint:sem-actions`). O próprio kit removeu os seus workflows neste PR. `test-kit.yml` virou `tests.commands` do `gate.json` do kit, e `review-sources.yml` virou `advisory.commands`.
+  - **Configuração padrão de lint:** é instalada na raiz só quando a linguagem existe e o projeto não tem a sua, e nunca é sobrescrita. Regras desligadas na configuração padrão, com o motivo:
+    - ruff `E501` (comprimento de linha) e rumdl `MD013`: são estilo de formatação, não defeito. O kit usa um parágrafo por linha nos documentos.
+    - yamllint `document-start` e `truthy.check-keys`: `---` e chaves `on:` são convenções, não erros.
+    - rumdl `MD041` só em `CLAUDE.md` e `GEMINI.md`: esses arquivos contêm apenas `@./AGENTS.md`, a importação do cliente, e não são documentos com título.
+    - Todo o resto dos conjuntos escolhidos (ruff E, F, W e B; Biome recommended; golangci-lint standard com gofmt; shellcheck a partir de warning) fica ligado. Os achados reais do kit foram corrigidos no código, não silenciados.
+- **Consequências:**
+  - Todo consumidor atualizado passa a bloquear commit e push com lint, segredo ou teste quebrado. Projetos sem testes ou com workflows ficam bloqueados no push até a migração ([migrar-actions](../procedures/LOCAL_GATE.md#migrar-actions)). Atualizar os consumidores é trabalho separado.
+  - O primeiro setup de cada máquina baixa cerca de 500 MB de ferramentas (o opengrep é o maior) e as bases de vulnerabilidade dos ecossistemas usados.
+  - `--no-verify` continua possível no Git. A cobrança do agente e a evidência no checkpoint tornam o desvio visível.
+  - `ROGP_GATE=off` existe só para isolar os testes antigos do kit. Com ele, o setup avisa que nada foi conferido e o hook do agente não cobra. Os hooks do Git ignoram essa variável.
+- **Condições para revisão:** um consumidor que precise de verificação que não rode localmente (hardware específico, por exemplo), ou um portão completo acima de 10 minutos num projeto médio.

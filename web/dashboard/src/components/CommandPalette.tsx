@@ -61,10 +61,16 @@ export function CommandPalette() {
   }, [open, query]);
 
   const total = hits.length;
+  const go = (h: Hit) => {
+    if (h.router_path) {
+      navigate(h.router_path);
+      setOpen(false);
+    }
+  };
   const selected = useMemo(() => hits[active], [hits, active]);
 
   if (!open) {
-    return <button data-testid="palette-trigger" onClick={() => setOpen(true)} style={{ display: "none" }}>open</button>;
+    return <button type="button" data-testid="palette-trigger" onClick={() => setOpen(true)} style={{ display: "none" }}>open</button>;
   }
 
   return (
@@ -82,11 +88,17 @@ export function CommandPalette() {
         justifyContent: "center",
         paddingTop: 80,
       }}
-      onClick={() => setOpen(false)}
     >
+      <button
+        type="button"
+        aria-label="Close command palette"
+        data-testid="palette-backdrop"
+        onClick={() => setOpen(false)}
+        style={{ position: "absolute", inset: 0, background: "transparent", border: "none", padding: 0, cursor: "default" }}
+      />
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
+          position: "relative",
           background: tokens.color.surface,
           border: `1px solid ${tokens.color.border}`,
           borderRadius: tokens.radius.md,
@@ -117,23 +129,24 @@ export function CommandPalette() {
             fontSize: 14,
           }}
         />
-        <ul
+        <div
           role="listbox"
+          aria-label="Palette results"
           data-testid="palette-list"
           style={{ listStyle: "none", padding: 0, margin: `${tokens.space(2)} 0 0`, maxHeight: 320, overflow: "auto" }}
         >
           {hits.map((h, i) => (
-            <li
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: search results may repeat source+title; the index disambiguates and the list is rebuilt on every query.
               key={`${h.source}-${h.title}-${i}`}
               role="option"
               aria-selected={i === active}
               data-testid={`palette-hit-${i}`}
               onMouseEnter={() => setActive(i)}
-              onClick={() => {
-                if (h.router_path) {
-                  navigate(h.router_path);
-                  setOpen(false);
-                }
+              tabIndex={-1}
+              onClick={() => go(h)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") go(h);
               }}
               style={{
                 padding: tokens.space(2),
@@ -150,14 +163,14 @@ export function CommandPalette() {
                 <span style={{ color: tokens.color.textMuted, marginLeft: tokens.space(2), fontSize: 12 }}>{h.kind}</span>
               </span>
               <span style={{ color: tokens.color.textMuted, fontSize: 12 }}>{h.source}</span>
-            </li>
+            </div>
           ))}
           {hits.length === 0 && (
-            <li role="option" data-testid="palette-empty" style={{ color: tokens.color.textMuted, padding: tokens.space(2) }}>
+            <div data-testid="palette-empty" style={{ color: tokens.color.textMuted, padding: tokens.space(2) }}>
               no matches
-            </li>
+            </div>
           )}
-        </ul>
+        </div>
       </div>
     </div>
   );

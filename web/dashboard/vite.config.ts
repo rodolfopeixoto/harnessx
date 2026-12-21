@@ -8,5 +8,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
+    // Playwright specs (playwright/, audit/) run under `npm run test:e2e`;
+    // `tsc -b` leaves ignored .js twins next to the sources.
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

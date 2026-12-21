@@ -14,7 +14,7 @@ mkdir -p "$HARNESS_HOME"
 PROJ="$WORK/p"
 mkdir -p "$PROJ"
 (cd "$PROJ" && git init -q)
-cp -r templates "$PROJ/"
+cp -R templates "$PROJ/"
 cd "$PROJ"
 "$BIN" init > /dev/null
 "$BIN" project add "$PROJ" --slug demo > /dev/null

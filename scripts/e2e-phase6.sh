@@ -59,7 +59,7 @@ grep -q "Plan written:" /tmp/hx-plan.txt
 
 echo "→ report --last"
 "$BIN" report > /tmp/hx-rpt.txt
-head -1 /tmp/hx-rpt.txt | grep -q ".md"
+grep -q ".md" <<<"$(head -1 /tmp/hx-rpt.txt)"
 grep -q "# Summary" /tmp/hx-rpt.txt
 
 if command -v sqlite3 >/dev/null; then

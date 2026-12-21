@@ -63,7 +63,7 @@ def load():
                 continue
             catalog["tasks"][key] = task
             catalog["origins"][key] = path.name
-    for key, value in catalog["tasks"].items():
+    for value in catalog["tasks"].values():
         value.setdefault("resources", [])
     return catalog
 
@@ -170,7 +170,7 @@ def describe(catalog=None):
 def first_heading(path: Path):
     try:
         with path.open(encoding="utf-8", errors="replace") as stream:
-            for _, line in zip(range(30), stream):
+            for _, line in zip(range(30), stream, strict=False):
                 match = HEADING.match(line)
                 if match:
                     return match.group(2).strip()

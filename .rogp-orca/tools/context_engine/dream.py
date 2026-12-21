@@ -19,7 +19,6 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import time
 import unicodedata
 
@@ -276,7 +275,7 @@ def run(since_days=None, min_sources=3, threshold=0.5, write=True):
     inbox = memory.read_jsonl("inbox.jsonl")
     lessons = merge_similar(lesson_candidates(records, inbox))
     lessons, duplicates, conflicts = against_canonical(lessons, index)
-    lessons = [l for l in lessons if l["explicit"] or score(l) >= threshold or len(l["sources"]) >= 2]
+    lessons = [item for item in lessons if item["explicit"] or score(item) >= threshold or len(item["sources"]) >= 2]
     terms = term_candidates(records, inbox, min_sources)
     hub_items = [r for r in records if r.get("kind") == "hub"] + [
         {"origin": "inbox", "ts": i["ts"], "text": i["text"]} for i in inbox if i["target"] == "hub"]
@@ -428,13 +427,12 @@ def apply(proposal_id, branch=None):
     work = data_dir() / f"dream-worktree-{proposal_id}"
     git("worktree", "add", "-b", branch, str(work), "HEAD", check=True)
     try:
-        apply_result = subprocess.run(["git", "-C", str(work), "apply", str(patch)], capture_output=True, text=True)
+        apply_result = git("apply", str(patch), cwd=work)
         if apply_result.returncode:
             raise ValueError("O patch não aplica sobre HEAD: " + apply_result.stderr.strip())
-        subprocess.run(["git", "-C", str(work), "add", "-A"], check=True)
-        commit = subprocess.run(["git", "-C", str(work), "commit", "-m", f"Consolidação de memória {proposal_id}",
-                                 "-m", "Gerado por rogp_context.py dream; revisar antes do merge."],
-                                capture_output=True, text=True)
+        git("add", "-A", cwd=work, check=True)
+        commit = git("commit", "-m", f"Consolidação de memória {proposal_id}",
+                     "-m", "Gerado por rogp_context.py dream; revisar antes do merge.", cwd=work)
         if commit.returncode:
             raise ValueError("Commit falhou: " + commit.stderr.strip())
     finally:

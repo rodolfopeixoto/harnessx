@@ -6,16 +6,16 @@ probe:
   version_args: ["--version"]
 strategies:
   - kind: brew
-    platform: { os: [darwin] }
-    args: { package: ripgrep }
+    platform: {os: [darwin]}
+    args: {package: ripgrep}
   - kind: apt
-    platform: { os: [linux] }
-    args: { package: ripgrep }
+    platform: {os: [linux]}
+    args: {package: ripgrep}
   - kind: dnf
-    platform: { os: [linux] }
-    args: { package: ripgrep }
+    platform: {os: [linux]}
+    args: {package: ripgrep}
   - kind: pacman
-    platform: { os: [linux] }
-    args: { package: ripgrep }
+    platform: {os: [linux]}
+    args: {package: ripgrep}
   - kind: cargo_install
-    args: { package: ripgrep }
+    args: {package: ripgrep}

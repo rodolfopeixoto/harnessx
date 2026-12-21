@@ -38,7 +38,7 @@ waiting_approval gating Dockerfile-class changes under SafeExecute.
 
 ## Commands implemented
 
-```
+```text
 harness execute <prompt> [--agent ...] [--apply|--plan-only]
                          [--autonomy ...] [--budget-usd N]
 harness runs list [--json]
@@ -121,12 +121,14 @@ changes.
 ## Tests added
 
 `internal/execution/worktree_test.go`:
-- `TestPrepareAndCleanup_Worktree` — git worktree create + diff capture
-  + idempotent cleanup.
+
+- `TestPrepareAndCleanup_Worktree` — git worktree create + diff capture +
+  idempotent cleanup.
 - `TestPrepare_NonGitFallsBackToCopy` — non-git project falls back to
   controlled copy.
 
 `internal/execution/executor_test.go`:
+
 - `TestExecute_FakeAgentProducesDiff` — diff produced, status
   waiting_approval (no --apply).
 - `TestExecute_NoChangesIsErrorForFeatureMode` — non-zero error.
@@ -138,14 +140,15 @@ changes.
 
 ## Commands run
 
-```
+```text
 go test ./internal/execution/... ./cmd/fake-agent/...   # ok
 go build ./...                                          # ok
 gofmt -l internal/execution cmd/harness                 # clean
 ```
 
 E2E smoke under `/tmp/p31-e2e/`:
-```
+
+```text
 harness execute "create greet.md with content: hello from harnessx" \
   --agent fake-real --apply --autonomy safe_execute
 # → status=applied, greet.md present in project root
@@ -171,7 +174,7 @@ harness runs list
 | Feature mode, no diff | exit non-zero, no_changes | exit non-zero, no_changes |
 | Agent exits non-zero | agent_failed recorded | agent_failed recorded |
 
-## Artifacts (per run, under .harness/runs/<run-id>/)
+## Artifacts (per run, under `.harness/runs/<run-id>/`)
 
 - `stdout.log` — captured agent stdout
 - `stderr.log` — captured agent stderr
@@ -199,5 +202,6 @@ harness runs list
 ## Branch
 
 `feature/p31-real-agentic-execution`, 2 commits on top of develop:
+
 1. `feat(execution): foundation types, worktree manager, diff capture, fake agent`
 2. `feat(execution): Executor, autonomy gate, run inspection CLI, e2e green`

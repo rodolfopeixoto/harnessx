@@ -24,11 +24,12 @@ this repo. Reading this file before opening a tool call is mandatory.
   Enforced by the `commit-msg` hook.
 - **GitFlow.** Branch from `develop` (`feature/*`, `fix/*`, `chore/*`).
   `main` is releases only. See `CONTRIBUTING.md`.
-- **Local CI/CD only — no GitHub Actions.** `make install-hooks` wires
-  the pre-push gate that runs `make ci` (vet + race tests + build +
-  every phase e2e). Never push without it green.
-- **Clean Architecture.** `domain` imports nothing. `app` imports `domain`
-  + interfaces. `adapters` implement them.
+- **Local CI/CD only — no GitHub Actions.** The local gate
+  (`python3 .rogp-orca/tools/verify.py`: tests, lint, types, security)
+  also runs in the `pre-commit` and `pre-push` hooks. Never push without
+  it green; never use `--no-verify`. See `AGENTS.md` ("Local gate").
+- **Clean Architecture.** `domain` imports nothing. `app` imports `domain` +
+  interfaces. `adapters` implement them.
 - **Comments only when they explain *why*.** Non-obvious business rule,
   security constraint, performance tradeoff, external quirk, temporary
   workaround with tracking ref. Otherwise none.
@@ -54,9 +55,8 @@ this repo. Reading this file before opening a tool call is mandatory.
 3. Write the spec if a feature: `harness feature "<prompt>" --yes`
    produces `.harness/artifacts/specs/<id>.md`.
 4. Implement at the smallest scope that satisfies the spec.
-5. `make check` green. `make e2e-all` for any CLI-surface change.
-   The `pre-push` hook runs `make ci` automatically; do not bypass it
-   except for documented hotfixes (`HARNESS_SKIP_CI=1`).
+5. `python3 .rogp-orca/tools/verify.py` green (`Portão APROVADO`).
+   The `pre-push` hook runs the same gate; it has no bypass.
 6. PR against `develop`. Fill in the PR template completely.
 7. Address review comments before pushing more commits — squash-friendly.
 

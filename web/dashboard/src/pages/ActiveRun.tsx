@@ -60,16 +60,16 @@ export function ActiveRunPage() {
 
       <Card title="Event stream">
         <ul data-testid="run-event-stream" style={{ margin: 0, paddingLeft: 18, fontFamily: "ui-monospace, monospace", fontSize: 12, lineHeight: 1.7 }}>
-          {SAMPLE_EVENTS.map((e, i) => <li key={i}>{e}</li>)}
+          {SAMPLE_EVENTS.map((e) => <li key={e}>{e}</li>)}
         </ul>
       </Card>
 
       <Card title="Actions">
         <div data-testid="run-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button data-testid="approve-changes-action" onClick={approve} style={{ padding: "8px 14px", borderRadius: 6, background: "#15803D", color: "white", border: "none", cursor: "pointer" }}>Approve changes</button>
-          <button data-testid="request-changes-action" onClick={reqChanges} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#B45309", border: "1px solid #B45309", cursor: "pointer" }}>Request changes</button>
-          <button data-testid="fallback-action" onClick={fallback} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Run fallback</button>
-          <button data-testid="stop-action" onClick={stop} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#B91C1C", border: "1px solid #B91C1C", cursor: "pointer" }}>Stop</button>
+          <button type="button" data-testid="approve-changes-action" onClick={approve} style={{ padding: "8px 14px", borderRadius: 6, background: "#15803D", color: "white", border: "none", cursor: "pointer" }}>Approve changes</button>
+          <button type="button" data-testid="request-changes-action" onClick={reqChanges} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#B45309", border: "1px solid #B45309", cursor: "pointer" }}>Request changes</button>
+          <button type="button" data-testid="fallback-action" onClick={fallback} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#4338CA", border: "1px solid #4338CA", cursor: "pointer" }}>Run fallback</button>
+          <button type="button" data-testid="stop-action" onClick={stop} style={{ padding: "8px 14px", borderRadius: 6, background: "white", color: "#B91C1C", border: "1px solid #B91C1C", cursor: "pointer" }}>Stop</button>
         </div>
       </Card>
 

@@ -1,0 +1,9 @@
+# Padrão do portão local ROGP (decisions/GATE-001-portao-local.md). Edite à vontade: o kit não sobrescreve.
+line-length = 120
+target-version = "py310"
+
+[lint]
+# Erros do pycodestyle e do pyflakes, avisos e flake8-bugbear: defeitos reais, pouco ruído.
+select = ["E", "F", "W", "B"]
+# Comprimento de linha é estilo de formatação, não defeito; o formatador do projeto decide.
+ignore = ["E501"]

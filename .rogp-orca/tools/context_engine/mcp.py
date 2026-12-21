@@ -6,6 +6,7 @@ então a busca semântica fica disponível sem custo por chamada.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import traceback
 
@@ -64,6 +65,15 @@ TOOLS = [
                              "kind": {"type": "string", "enum": ["lesson", "fact", "decision", "preference", "glossary", "procedure", "hub", "note"]},
                              "target": {"type": "string", "enum": ["glossary", "knowledge", "procedure", "hub"]}},
                             ["text"])},
+    {"name": "run_verification",
+     "description": "Portão local obrigatório (substitui o GitHub Actions): testes, lint, tipos e segurança, nesta "
+                    "ordem. Rode antes de declarar o trabalho pronto; o resultado vai para a evidência do checkpoint. "
+                    "stage: full (padrão, o mesmo do pre-push) ou pre-commit (rápido). plan: só lista os passos.",
+     "inputSchema": _schema({"stage": {"type": "string", "enum": ["full", "pre-commit"]},
+                             "fail_fast": {"type": "boolean"}, "plan": {"type": "boolean"}})},
+    {"name": "verification_status",
+     "description": "Último resultado do portão local e se ele vale para a árvore atual (mesmo HEAD e alterações).",
+     "inputSchema": _schema({})},
     {"name": "propose_consolidation",
      "description": "Roda a consolidação (dream): relê sessões, checkpoints, git log e notas e gera proposta revisável.",
      "inputSchema": _schema({"since_days": {"type": "number"}})},
@@ -112,10 +122,33 @@ def call(name, args):
         if args.get("target"):
             return json.dumps(memory.propose(args["text"], args["target"], args.get("kind", "lesson")), ensure_ascii=False)
         return json.dumps(memory.remember(args["text"], args.get("kind", "note")), ensure_ascii=False)
+    if name in ("run_verification", "verification_status"):
+        return verification(name, args)
     if name == "propose_consolidation":
         report = dream.run(args.get("since_days"))
         return dream.render(report) + f"\nPasta: {report.get('folder')}"
     raise KeyError(name)
+
+
+def verification(name, args):
+    """Roda verify.py em subprocesso: saída isolada do servidor e mesmo comportamento da linha de comando."""
+    import subprocess
+    from .paths import ROOT, TOOLS
+    script = TOOLS / "verify.py"
+    if not script.is_file():
+        raise FileNotFoundError(f"{script} ausente: reinstale o kit com setup_project.py")
+    if name == "verification_status":
+        argv = ["status"]
+    elif args.get("plan"):
+        argv = ["plan", "--stage", args.get("stage", "full")]
+    else:
+        argv = ["run", "--stage", args.get("stage", "full")] + (["--fail-fast"] if args.get("fail_fast") else [])
+    result = subprocess.run([sys.executable, str(script), *argv], cwd=str(ROOT), capture_output=True, text=True,
+                            env={**os.environ, "ROGP_GATE_CLIENT": "mcp"}, stdin=subprocess.DEVNULL)
+    text = (result.stdout + ("\n" + result.stderr if result.stderr.strip() else "")).strip()
+    if len(text) > 12000:
+        text = text[:3000] + "\n…\n" + text[-8000:]
+    return f"{text}\n(saída {result.returncode})"
 
 
 def respond(message):
@@ -127,7 +160,8 @@ def respond(message):
                 "serverInfo": {"name": "rogp-context", "version": VERSION},
                 "instructions": "Busque contexto do projeto e do hub com search_context antes de abrir arquivos ao acaso; "
                                 "monte pacotes com build_task_pack; registre checkpoints com evidência; "
-                                "verifique frescor com handoff_check antes de retomar trabalho de outra sessão."}
+                                "verifique frescor com handoff_check antes de retomar trabalho de outra sessão; "
+                                "rode run_verification (portão local) antes de declarar o trabalho pronto."}
     if method == "ping":
         return {}
     if method == "tools/list":

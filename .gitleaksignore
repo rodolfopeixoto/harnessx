@@ -1,0 +1,12 @@
+# Fixtures falsas dos testes de detecção de segredos (dígitos sequenciais,
+# não são credenciais). Os testes precisam do formato real do token para
+# provar que o scanner do produto o reconhece. As linhas aparecem nos
+# commits 2783c30 (#286) e b78dba7 (#292).
+b78dba749b9a55744e2f1a7febbe7a9c7492d17c:internal/memory/contract_test.go:github-pat:55
+b78dba749b9a55744e2f1a7febbe7a9c7492d17c:internal/memory/contract_test.go:generic-api-key:55
+b78dba749b9a55744e2f1a7febbe7a9c7492d17c:internal/sensors/scanner_ids_contract_test.go:github-pat:38
+b78dba749b9a55744e2f1a7febbe7a9c7492d17c:internal/sensors/scanner_ids_contract_test.go:generic-api-key:38
+2783c3064e7cdf55d2e8c3347509243ed39734b3:internal/memory/contract_test.go:github-pat:55
+2783c3064e7cdf55d2e8c3347509243ed39734b3:internal/memory/contract_test.go:generic-api-key:55
+2783c3064e7cdf55d2e8c3347509243ed39734b3:internal/sensors/scanner_ids_contract_test.go:github-pat:38
+2783c3064e7cdf55d2e8c3347509243ed39734b3:internal/sensors/scanner_ids_contract_test.go:generic-api-key:38
