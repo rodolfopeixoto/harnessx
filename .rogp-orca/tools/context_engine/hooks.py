@@ -296,7 +296,7 @@ def claude(event, payload, session, transcript, entry):
         else:
             code = exit_code(response if isinstance(response, str) else None) or 0
         stdout = response.get("stdout") if isinstance(response, dict) else None
-        tail = (stdout or "")[-600:] if isinstance(stdout, str) else payload.get("error")
+        tail = (stdout or "") if isinstance(stdout, str) else payload.get("error")
         evidence.record_command(command, code, "claude", tail, session)
         if event == "PostToolUse" and isinstance(response, dict) and isinstance(stdout, str):
             reduced = offload(stdout)
@@ -333,7 +333,7 @@ def codex(event, payload, session, transcript, entry):
         response = payload.get("tool_response")
         code = exit_code(response if isinstance(response, str) else json.dumps(response, ensure_ascii=False))
         evidence.record_command(command, 0 if code is None else code, "codex",
-                                str(response)[-600:] if response else None, session)
+                                str(response) if response else None, session)
         return ""
     return ""
 
@@ -363,7 +363,7 @@ def gemini(event, payload, session, transcript, entry):
         failed = bool(response.get("error")) if isinstance(response, dict) else False
         code = exit_code(response.get("llmContent") if isinstance(response, dict) else response)
         evidence.record_command(command, code if code is not None else (1 if failed else 0), "gemini",
-                                str(response.get("llmContent", ""))[-600:] if isinstance(response, dict) else None, session)
+                                str(response.get("llmContent", "")) if isinstance(response, dict) else None, session)
         return _json({})
     return _json({})
 

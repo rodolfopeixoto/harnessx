@@ -1,0 +1,20 @@
+{
+  "assert_lefthook_installed": true,
+  "pre-commit": {
+    "commands": {
+      "rogp-gate": {
+        "priority": 1,
+        "run": "v=.rogp-orca/tools/verify.py; [ -f \"$v\" ] || v=tools/verify.py; exec python3 \"$v\" --stage pre-commit"
+      }
+    }
+  },
+  "pre-push": {
+    "commands": {
+      "rogp-gate": {
+        "priority": 1,
+        "use_stdin": true,
+        "run": "v=.rogp-orca/tools/verify.py; [ -f \"$v\" ] || v=tools/verify.py; exec python3 \"$v\" --stage pre-push --remote \"{1}\""
+      }
+    }
+  }
+}

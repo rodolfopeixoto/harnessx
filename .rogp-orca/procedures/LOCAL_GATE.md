@@ -2,7 +2,7 @@
 
 Regra dos projetos ROGP: nada roda no GitHub Actions. Testes automáticos, lint de tudo, checagem de tipos e análise de segurança rodam na máquina de quem trabalha, sempre, por um comando único e pelos hooks do Git. Projeto sem teste automático é pendência, nunca passa em silêncio.
 
-Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md) e [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md).
+Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md), [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md) e [GATE-005](../decisions/GATE-005-dependencias-hooks-e-caminhos.md).
 
 ## Uso diário
 
@@ -12,6 +12,7 @@ Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos
 | Ver o que rodaria, sem executar | `python3 .rogp-orca/tools/verify.py plan` |
 | Saber o que falta no projeto (sem alterar nada) | `python3 .rogp-orca/tools/verify.py check` |
 | Instalar ferramentas, hooks e configs de lint | `python3 .rogp-orca/tools/verify.py setup` |
+| Instalar também as dependências do projeto que faltam | `python3 .rogp-orca/tools/verify.py setup --deps` |
 | Saber se o último resultado vale para a árvore atual | `python3 .rogp-orca/tools/verify.py status` |
 | Ver a saída de todos os passos | `python3 .rogp-orca/tools/verify.py --verbose` |
 | Parar no primeiro erro | `python3 .rogp-orca/tools/verify.py --fail-fast` |
@@ -21,15 +22,15 @@ A saída mostra cada passo como `ok` ou `FALHOU`, com o fim da saída da ferrame
 
 ## O que roda e em que ordem
 
-Ordem fixa: dependências (quando faltam), testes, lint, tipos, segurança. Uma falha não interrompe os passos seguintes, a menos que você use `--fail-fast`. Assim uma rodada mostra todos os problemas.
+Ordem fixa: dependências (quando faltam), testes, lint, tipos, segurança. Uma falha não interrompe os passos seguintes, a menos que você use `--fail-fast`. Assim uma rodada mostra todos os problemas. A exceção são as [dependências do projeto](#dependências-do-projeto): sem elas, o portão para antes das etapas.
 
 | Estágio | Quando roda | O que verifica |
 |---|---|---|
-| `pre-commit` | hook do Git, a cada commit | espaços e marcadores de conflito, lint dos arquivos preparados, Dockerfile preparado, segredos do que foi preparado |
+| `pre-commit` | hook do Git, a cada commit | espaços e marcadores de conflito, lint dos arquivos preparados, Dockerfile preparado, segredos e caminhos da máquina no que foi preparado |
 | `pre-push` | hook do Git, a cada push | tudo do `full`, com segredos só nos commits enviados |
 | `full` | `verify.py` sem argumentos, agentes, MCP | testes, lint de todas as linguagens, tipos, segredos no histórico da branch atual e na árvore, SAST, dependências, Dockerfile e IaC (`trivy config`) |
 
-O gitleaks varre só o que vai ser publicado: no `pre-push`, os commits enviados em relação ao remoto; no `full`, o histórico da branch atual (`HEAD`). Refs internas como `refs/orca/*`, o stash e branches de outras sessões ficam de fora, para que um segredo fora do que será enviado nunca force `--no-verify`.
+O gitleaks varre só o que vai ser publicado: no `pre-push`, os commits enviados em relação ao remoto; no `full`, o histórico da branch atual (`HEAD`). Refs internas como `refs/orca/*`, o stash e branches de outras sessões ficam de fora, para que um segredo fora do que será enviado nunca force `--no-verify`. Em repositório raso, o `full` reprova o histórico: veja [Repositório raso](#repositório-raso).
 
 O `pre-push` valida a árvore atual. Ele recusa o push quando a revisão enviada não é o HEAD ou quando há alterações não commitadas em arquivos rastreados, porque o resultado não corresponderia ao que vai ser publicado.
 
@@ -44,7 +45,7 @@ O `pre-push` valida a árvore atual. Ele recusa o push quando a revisão enviada
 | Docker | — | — | — | hadolint; `trivy config` só no que o hadolint não tem (imagem sem `USER` não root, DS-0017, DS-0030) |
 | Terraform, Kubernetes, Helm, Compose | — | `fmt -check` do `terraform` ou `tofu` do PATH que atende ao `required_version`; senão o OpenTofu fixado | — | regras de IaC do opengrep; `trivy config` (checagens embutidas e, no Compose, as políticas `ROGP-COMPOSE-*` do kit), reprovando em HIGH e CRITICAL |
 | YAML, JSON, TOML, Markdown | — | yamllint, JSON válido, TOML válido, rumdl | — | — |
-| Todas | — | — | — | gitleaks (segredos) |
+| Todas | — | — | — | gitleaks (segredos); caminhos absolutos da máquina |
 
 ## Como o portão descobre o projeto
 
@@ -57,7 +58,33 @@ O portão olha só arquivos do Git, rastreados ou novos e não ignorados. Ele ig
 
 Um comando de lint do projeto só cobre uma linguagem quando chama um linter conhecido dela, como palavra inteira, inclusive pelos scripts do package.json que ele chama (`npm run lint:js`, `run-s lint:*`). Por exemplo, `eslint`, `biome lint`/`check`/`ci`, `oxlint`, `xo`, `standard` e `next lint` cobrem JS e TS, e `ruff` cobre Python. `tsc --noEmit` é checagem de tipos, não lint: um script `lint` que só roda `tsc` não cobre JS nem TS, e o portão completo roda o Biome do kit, o mesmo que o pre-commit roda nos arquivos preparados. As outras linguagens recebem o linter do kit. Ele usa a configuração do projeto quando existe e, senão, a padrão do kit. O `setup` grava essa configuração padrão na raiz (`ruff.toml`, `.yamllint.yaml`, `.rumdl.toml`, `biome.json`, `.golangci.yml`, `.rubocop.yml`) só quando a linguagem existe, o projeto não tem configuração equivalente e nenhum lint do projeto (gate.json, `make lint`, script `lint`) cobre a linguagem, pela mesma regra de cobertura do portão. Ele nunca sobrescreve.
 
-Projeto Node sem `node_modules` instala as dependências pelo lockfile congelado (`pnpm install --frozen-lockfile`, `npm ci` etc.) antes dos testes. Sem lockfile, o setup acusa pendência.
+## Dependências do projeto
+
+Antes das etapas, o portão confere se as dependências que o plano usa estão instaladas. Se falta alguma, ele reprova ali, sem rodar mais nada, e diz o comando exato. Por exemplo: ``Dependências Node ausentes em frontend: rode `cd frontend && pnpm install --frozen-lockfile` ``. O comando `python3 .rogp-orca/tools/verify.py setup --deps` instala todas as que faltam, sempre pelo lockfile. `verify.py setup --check` e `verify.py check` acusam as mesmas pendências. No `setup` do kit inteiro (`setup_project.py`, `rogp_context.py setup`), elas aparecem como aviso, porque são estado de cada worktree e não do kit.
+
+| Ecossistema | Quando entra | Comando |
+|---|---|---|
+| Node | um passo roda pnpm, npm, yarn, bun, `npx` ou `node_modules/.bin` numa pasta com lockfile e dependências declaradas | `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --frozen-lockfile` (`--immutable` no Yarn 2+), `bun install --frozen-lockfile` |
+| Python | o portão roda pytest, unittest ou mypy, e falta o venv do uv, Poetry, PDM ou Pipenv, ou um pacote dos requirements | `uv sync --frozen`, `poetry install`, `pdm sync`, `pipenv sync --dev`, ou venv com `pip install -r` |
+| Ruby | um passo roda `bundle exec`, e `bundle check` falha | `BUNDLE_FROZEN=true bundle install` |
+| Go e Rust | faltam módulos ou crates no cache | o próprio portão roda `go mod download` ou `cargo fetch --locked` |
+
+O portão também instala sozinho o `node_modules` da raiz, pelo lockfile. Se essa instalação falhar, ele para ali. Sem lockfile, o setup acusa pendência.
+
+O portão descobre as pastas lendo os comandos do gate.json, do Makefile e dos scripts do package.json, e segue `cd`, `-C` e `--prefix`. Um lockfile que nenhum passo usa não é exigido. Um comando que instala as próprias dependências, como `test -d frontend/node_modules || npm ci --prefix frontend`, dispensa a pasta dele. O portão não lê por dentro um script do projeto (`scripts/ci.sh`): declare as pastas em `deps.paths`. Se uma dependência acusada não faz falta, pule o passo pelo ID, como `"skip": ["deps:node-frontend"]`.
+
+## Caminhos da máquina
+
+O passo `security:host-paths` reprova arquivo versionado com caminho absoluto da máquina: a pasta pessoal em Linux e macOS, `/srv`, `/Volumes` e as pastas temporárias, inclusive em `file://`. Ele mostra arquivo, linha e caminho. No `pre-commit`, olha só o que foi preparado.
+
+O que não identifica a máquina já é exceção do kit:
+
+- usuários de contêiner e nomes de exemplo, como `node`, `app`, `vscode` e `usuario`, e marcadores como `<usuario>` ou `$HOME`;
+- pasta temporária em código e configuração, onde é caminho de execução. Em Markdown, texto, log, JSON, CSV e HTML ela reprova, porque ali costuma ser sobra da saída de um comando.
+
+Para o resto, troque por caminho relativo, variável ou marcador. Se o caminho é mesmo do ambiente de execução, como o de um serviço na VPS, declare o arquivo em `host_paths.allow` no gate.json, com `path` (aceita glob) e `reason`. Uma entrada sem um dos dois é recusada. O `exclude` do gate.json também vale aqui.
+
+Tudo o que o kit grava em `state/` passa antes pelo mesmo tipo de filtro: comandos, fim da saída dos testes, caminhos e o texto do checkpoint. Um checkpoint antigo, gravado antes do filtro, é acusado: corrija o arquivo, sem abrir exceção.
 
 ## gate.json
 
@@ -70,6 +97,8 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
   "types": {"commands": ["pnpm check"]},
   "security": {"commands": ["pnpm audit --prod"]},
   "advisory": {"commands": ["python3 maintenance/check_sources.py"]},
+  "deps": {"paths": ["mobile"]},
+  "host_paths": {"allow": [{"path": "deploy/*.service", "reason": "caminho do serviço na VPS"}]},
   "exclude": ["vendor/**", "fixtures/**"],
   "skip": ["lint:markdown"]
 }
@@ -78,7 +107,9 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
 - `commands` substitui a detecção daquela fase pelo comando do projeto (shell, na raiz).
 - `covers` diz quais linguagens o lint do projeto já cobre. Sem esse campo, o portão deduz pelos nomes das ferramentas.
 - `advisory` roda por último e informa sem reprovar. Serve para conferências que dependem de terceiros, como mudanças em referências externas.
-- `exclude` tira caminhos de lint, SAST e detecção de linguagem. Os segredos continuam varrendo tudo.
+- `deps.paths` acrescenta pastas cujas [dependências](#dependências-do-projeto) o portão deve conferir.
+- `host_paths.allow` lista os arquivos que podem ter [caminho da máquina](#caminhos-da-máquina), com o motivo.
+- `exclude` tira caminhos de lint, SAST, caminhos da máquina e detecção de linguagem. Os segredos continuam varrendo tudo.
 - `skip` pula passos pelo ID mostrado em `plan`. Segurança e a falta de testes não podem ser puladas: o portão recusa.
 
 ## Ferramentas fixadas
@@ -100,13 +131,35 @@ Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check
 
 ## Hooks e agentes
 
-- **Git:** o `setup` instala `pre-commit` e `pre-push` com um bloco marcado logo depois do `#!`, antes de qualquer `exit` do projeto. O autosetup dos hooks post-merge, post-checkout e post-rewrite reinstala o bloco depois de cada atualização do kit. Com `core.hooksPath` versionado (Husky, lefthook, `.githooks`), o kit não altera os arquivos do projeto: `setup --check` acusa pendência e mostra o bloco a acrescentar.
+- **Git:** o `setup` instala `pre-commit` e `pre-push` com um bloco marcado logo depois do `#!`, antes de qualquer `exit` do projeto. O autosetup dos hooks post-merge, post-checkout e post-rewrite reinstala o bloco depois de cada atualização do kit. Com `core.hooksPath` versionado (`.githooks`), o kit não altera os arquivos do projeto: `setup --check` acusa pendência e mostra o bloco a acrescentar. Com lefthook, husky ou pre-commit, veja [Ferramentas de hooks](#ferramentas-de-hooks).
 - **Hook sem verify.py:** os hooks valem para o repositório inteiro. Cada worktree decide pelo seu manifesto rastreado (`.consumer-kit.json`). Se ele lista `tools/verify.py` ou `tools/local_gate/` (ou o Git rastreia esses arquivos) e o `verify.py` não existe, a instalação está quebrada e o hook reprova: reinstale com `setup_project.py` ou restaure o arquivo. Numa branch com o kit numa revisão anterior ao portão (manifesto sem ele) ou sem kit nenhum, o hook avisa (`portão NÃO executado`) e deixa seguir; para a branch passar pelo portão, atualize o kit nela com `setup_project.py <projeto> --upgrade-from <revision do manifesto>`. Dentro dos hooks, o `GIT_DIR` que o Git exporta é descartado depois de achar a raiz, para o portão e o autosetup enxergarem a worktree certa, inclusive em worktree ligada.
 - **Agentes:** Claude Code, Codex, Gemini CLI e Antigravity recebem no início da sessão a regra de rodar o portão. No fim do turno, se há alterações ou commits não enviados que o portão ainda não aprovou, o hook pede ao agente que rode `verify.py` e corrija as falhas: Stop com `block` no Claude e no Codex, AfterAgent com `deny` no Gemini, Stop com `continue` no Antigravity. O pedido sai uma vez por estado da árvore e por sessão.
 - **MCP:** `run_verification` roda o portão (`stage`, `fail_fast`, `plan`). `verification_status` diz se o último resultado vale para a árvore atual.
 - **Evidência:** cada rodada grava uma entrada `gate` em `evidence.jsonl` do motor de contexto, com estágio, resultado, passos que falharam, HEAD e impressão digital da árvore. O próximo `checkpoint` traz essa entrada no bloco "## Evidência" e a usa como "Verificação" quando o agente não escreve uma.
 
+### Ferramentas de hooks
+
+lefthook, husky e pre-commit reescrevem os hooks do Git, e o bloco do kit sumia sem aviso. Por isso, `verify.py hooks install` (e o `setup`) registra o portão na config da ferramenta, que é versionada com o projeto. Versione a mudança.
+
+| Ferramenta | Registro |
+|---|---|
+| lefthook | `extends` do `lefthook.yml` com `tools/local_gate/lefthook.json`. O arquivo também liga `assert_lefthook_installed`: sem o lefthook na máquina, o hook reprova em vez de passar calado. No escopo local, o registro vai para `lefthook-local.yml`, fora do Git. |
+| husky | bloco do kit em `.husky/pre-commit` e `.husky/pre-push` |
+| pre-commit (3.2 ou mais novo) | `repo: local` no início de `.pre-commit-config.yaml`, com um hook por estágio |
+
+Se os hooks da ferramenta ainda não estão instalados, o kit os instala quando ela existe na máquina e não há outro hook no lugar. Sem ela, o bloco no hook do Git protege até lá. Quando a config está num formato que o kit não edita (TOML, JSON ou `extends` numa linha só), fica a pendência com o trecho a acrescentar.
+
+`setup --check` acusa, e toda rodada do portão avisa no fim, quando um hook não chega ao portão: `o hook pre-push não chama o portão`. Para restaurar, rode `python3 .rogp-orca/tools/verify.py hooks install`.
+
+O pre-commit só informa a primeira referência de um `git push` com várias. Envie uma branch por vez.
+
 `git commit --no-verify` e `git push --no-verify` desligam os hooks. Isso contraria a regra. Se precisar contornar uma falha, registre o motivo no checkpoint e corrija antes do próximo push.
+
+## Repositório raso
+
+Num clone raso (`git clone --depth`, `git rev-parse --is-shallow-repository` responde `true`), o histórico anterior ao commit raso não está no repositório. O gitleaks só veria a partir dele e aprovaria um segredo antigo sem dizer nada. Por isso, no estágio `full`, `security:secrets-history` reprova com a mensagem `Repositório raso (clone com --depth)`, sem aprovar com aviso. Rode `git fetch --unshallow` e o portão de novo. `verify.py check` lista a mesma pendência, e `verify.py status` mostra `"shallow": true` e sai com 1.
+
+O `pre-push` não muda: ele varre só os commits enviados, que estão todos no clone. O que fica abaixo do commit raso veio do remoto e já está publicado. Os outros passos do portão leem a árvore e o índice, não o histórico.
 
 ## Falsos positivos
 
@@ -118,17 +171,35 @@ Justifique sempre, no próprio arquivo, por que o achado não se aplica.
 | gitleaks | impressão digital em `.gitleaksignore` (o relatório mostra), ou regra em `.gitleaks.toml` |
 | osv-scanner | `[[IgnoredVulns]]` com `id`, `reason` e `ignoreUntil` em `osv-scanner.toml` |
 | hadolint | `# hadolint ignore=DL3008` na linha anterior |
-| Trivy (`security:iac` e `verify.py image`) | entrada em `.trivyignore` na raiz, com o motivo num comentário logo acima e o prazo em `exp:AAAA-MM-DD`, por exemplo `# Laboratório isolado até a migração para rootless` e, na linha seguinte, `ROGP-COMPOSE-001 exp:2027-03-31`. Entrada sem motivo ou sem prazo reprova o passo, e entrada vencida deixa o achado reprovar de novo. O `.trivyignore.yaml` não é lido. |
+| Trivy (`security:iac` e `verify.py image`) | por arquivo, em `.trivyignore.yaml` na raiz (formato do Trivy): cada entrada com `id`, `paths` e `statement`, e a dispensa vale só para os arquivos de `paths` (aceita glob, como `docker/*/Dockerfile`). O mesmo achado em outro arquivo continua reprovando. `expired_at: AAAA-MM-DD` é opcional e, vencido, deixa o achado reprovar de novo. Entrada sem `paths` ou sem `statement` reprova o passo. Para o repositório inteiro, entrada em `.trivyignore` na raiz, com o motivo num comentário logo acima e o prazo em `exp:AAAA-MM-DD`, por exemplo `# Laboratório isolado até a migração para rootless` e, na linha seguinte, `ROGP-COMPOSE-001 exp:2027-03-31`. Entrada sem motivo ou sem prazo reprova o passo, e entrada vencida deixa o achado reprovar de novo. Prefira a dispensa por arquivo. |
 | ruff | `# noqa: <código>` |
 | biome | `// biome-ignore lint/<grupo>/<regra>: <motivo>` |
 | shellcheck | `# shellcheck disable=SC2086` |
+
+Exemplo de `.trivyignore.yaml`: imagens que sobem como root de propósito, acertam o dono dos volumes no entrypoint
+e depois trocam de usuário.
+
+```yaml
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - docker/postgres/Dockerfile
+      - docker/minio/Dockerfile
+    statement: >-
+      A imagem base sobe como root para acertar o dono dos volumes no entrypoint
+      e troca para o usuário do serviço antes de iniciá-lo.
+```
+
+O portão lê só `id`, `paths`, `statement` e `expired_at`, nas seções `misconfigurations`, `vulnerabilities`, `secrets` e
+`licenses`; outro campo, outra seção ou indentação com tab reprovam com a linha do problema.
 
 ## Pendências do setup --check
 
 `setup_project.py --check` e `rogp_context.py setup --check` incluem as pendências do portão:
 
 - ferramenta ausente ou com versão diferente do lock;
-- hook pre-commit ou pre-push ausente;
+- hook pre-commit ou pre-push ausente ou que não chama o portão, e portão não registrado no lefthook, husky ou pre-commit;
+- dependências do projeto ausentes (pendência no `verify.py`; aviso no setup do kit);
 - configuração de lint ausente para uma linguagem do projeto;
 - `.github/workflows/` presente;
 - projeto sem testes automáticos;

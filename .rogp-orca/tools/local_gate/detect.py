@@ -56,7 +56,7 @@ class Project:
                 self.languages.setdefault(language, []).append(name)
         self.package = self._package_json()
         self.scripts = (self.package or {}).get("scripts") or {}
-        self.make_targets, self.make_recipes = self._makefile()
+        self.make_targets, self.make_recipes, _ = self.makefile()
         self.pyproject = self._read("pyproject.toml")
         self.gemfile = self._read("Gemfile")
         if self.package is not None:
@@ -113,16 +113,30 @@ class Project:
             return {}
         return data if isinstance(data, dict) else {}
 
-    def package_manager(self):
-        declared = str((self.package or {}).get("packageManager") or "")
+    def package_manager(self, folder="."):
+        base = self.root / folder
+        try:
+            package = json.loads(self._read(f"{folder}/package.json") or "{}")
+        except ValueError:
+            package = {}
+        declared = str((package if isinstance(package, dict) else {}).get("packageManager") or "")
         for name in ("pnpm", "yarn", "bun", "npm"):
             if declared.startswith(name + "@"):
                 return name
         for lock, name in (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lock", "bun"),
                            ("bun.lockb", "bun"), ("package-lock.json", "npm"), ("npm-shrinkwrap.json", "npm")):
-            if (self.root / lock).is_file():
+            if (base / lock).is_file():
                 return name
         return "npm"
+
+    def node_install(self, folder="."):
+        """argv que instala as dependências Node da pasta pelo lockfile congelado."""
+        manager = self.package_manager(folder)
+        if manager == "npm":
+            return ["npm", "ci"]
+        # O Yarn 2+ (que cria .yarnrc.yml) trocou --frozen-lockfile por --immutable.
+        berry = manager == "yarn" and (self.root / folder / ".yarnrc.yml").is_file()
+        return [manager, "install", "--immutable" if berry else "--frozen-lockfile"]
 
     def lockfile(self):
         for lock in ("pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "package-lock.json", "npm-shrinkwrap.json"):
@@ -213,21 +227,25 @@ class Project:
             lint and self.lint_covers(self.script_text(lint)) & {"javascript", "typescript"})
 
     # -------------------------------------------------------------- Makefile
-    def _makefile(self):
+    def makefile(self, folder="."):
+        """(alvos, texto de cada alvo com o cabeçalho, variáveis simples) do Makefile da pasta."""
         for name in ("Makefile", "makefile", "GNUmakefile"):
-            text = self._read(name)
+            text = self._read(f"{folder}/{name}")
             if text:
-                targets, recipes, current = [], {}, None
+                targets, recipes, variables, current = [], {}, {"MAKE": "make"}, None
                 for line in text.splitlines():
                     match = re.match(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", line)
+                    assigned = re.match(r"^(\w+)\s*[:?]?=\s*(.*?)\s*$", line)
                     if match:
                         current = match.group(1)
                         targets.append(current)
                         recipes[current] = line
+                    elif assigned:
+                        variables[assigned.group(1)] = assigned.group(2)
                     elif current and line.startswith("\t"):
                         recipes[current] += "\n" + line
-                return targets, recipes
-        return [], {}
+                return targets, recipes, variables
+        return [], {}, {}
 
     def make_target(self, *names):
         return next((n for n in names if n in self.make_targets), None)

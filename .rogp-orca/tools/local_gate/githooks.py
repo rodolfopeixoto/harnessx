@@ -1,21 +1,23 @@
 """Hooks Git do portão: pre-commit rápido e pre-push completo.
 
 O bloco do kit vai logo depois da linha `#!` do hook, antes de qualquer `exit` do
-projeto, e é reconhecido pelos marcadores. Com `core.hooksPath` configurado (hooks
-versionados, Husky, lefthook), o kit não altera os arquivos do projeto: acusa
+projeto, e é reconhecido pelos marcadores. Com lefthook, husky ou pre-commit, o portão
+entra na config da ferramenta (hookmanagers), que reescreveria o hook. Com outro
+`core.hooksPath` (hooks versionados), o kit não altera os arquivos do projeto: acusa
 pendência e mostra o bloco a acrescentar. No pre-push, as linhas de referência
 recebidas pela entrada padrão são guardadas e devolvidas ao resto do hook.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 
-from . import env
+from . import env, hookmanagers
 
 START = "# >>> rogp-gate >>>"
 END = "# <<< rogp-gate <<<"
-HOOKS = ("pre-commit", "pre-push")
+HOOKS = hookmanagers.HOOKS
 
 
 def block(name):
@@ -76,8 +78,12 @@ def hooks_dir():
     return Path(path), None
 
 
+def without_block(text):
+    return re.sub(rf"{re.escape(START)}.*?{re.escape(END)}\n?", "", text, flags=re.S)
+
+
 def with_block(current, name):
-    cleaned = re.sub(rf"{re.escape(START)}.*?{re.escape(END)}\n?", "", current, flags=re.S)
+    cleaned = without_block(current)
     if not cleaned.strip():
         cleaned = "#!/bin/sh\n"
     lines = cleaned.splitlines(keepends=True)
@@ -92,6 +98,14 @@ def install(check=False):
         return ["Projeto sem Git: os hooks pre-commit e pre-push do portão não se aplicam; rode verify.py à mão"], []
     folder, configured = hooks_dir()
     pending, notes = [], []
+    manager = hookmanagers.detect()
+    # Hooks versionados que já têm o bloco (.githooks chamando o lefthook): registrar de novo rodaria duas vezes.
+    versioned = folder is None and all(START in _text(hookmanagers.effective_dir() / name) for name in HOOKS)
+    if manager and (manager.name == "husky" or not versioned):
+        pending, notes, active = _managed(manager, check)
+        if active or folder is None:
+            return pending, notes
+        # Sem a ferramenta na máquina, ou config que o kit não edita: o bloco no hook protege até lá.
     if folder is None:
         base = env.ROOT / configured
         for name in HOOKS:
@@ -125,6 +139,95 @@ def install(check=False):
         path.chmod(0o755)
         notes.append(f"Hook Git do portão instalado: {name}")
     return pending, notes
+
+
+def _managed(manager, check):
+    """Registro na config da ferramenta de hooks. Devolve (pendências, notas, a ferramenta roda o portão?)."""
+    pending, notes = [], []
+    absent = [name for name in HOOKS if not manager.registered(name)]
+    if absent and check:
+        pending.append(f"{manager.file} ({manager.name}) não registra o portão em {', '.join(absent)}: "
+                       "rode `verify.py hooks install`")
+        return pending, notes, True
+    if absent:
+        changed = manager.register()
+        if changed is None:
+            pending.append(f"{manager.file} ({manager.name}) não registra o portão, e o kit não altera este arquivo: "
+                           "acrescente o trecho à mão")
+            notes.append(f"Trecho para {manager.file}:\n{manager.snippet()}")
+            return pending, notes, False
+        notes.append(f"Portão registrado em {', '.join(changed)} ({manager.name}): versione a mudança")
+    folder = hookmanagers.effective_dir()
+    if not check:
+        if not hookmanagers.hooks_path():
+            _drop_blocks(manager, folder)
+        # Só ativa a ferramenta onde não há outro hook: ela renomearia ou encadearia o do projeto.
+        if unreached(manager) and all(_empty(folder / name) or manager.calls(_text(folder / name)) for name in HOOKS):
+            if manager.activate():
+                notes.append(f"Hooks do {manager.name} instalados")
+    lost = unreached(manager)
+    if lost and (check or hookmanagers.hooks_path()):
+        how = f"instale os hooks do {manager.name} nesta worktree"
+        pending += [f"{reason}; {how}" for reason in lost]
+        return pending, notes, True
+    return pending, notes, not lost
+
+
+def _text(path):
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _empty(path):
+    return not re.sub(r"^#!.*\n?", "", _text(path)).strip()
+
+
+def _drop_blocks(manager, folder):
+    """Tira o bloco de um hook que já chama a ferramenta registrada: o portão rodaria duas vezes. O pre-commit
+    guarda o hook anterior em `<hook>.legacy` e o executa junto."""
+    for name in HOOKS:
+        for path in (folder / name, folder / f"{name}.legacy"):
+            text = _text(path)
+            if START not in text:
+                continue
+            rest = without_block(text)
+            if manager.calls(rest) or path.suffix == ".legacy":
+                path.write_text(rest, encoding="utf-8")
+
+
+def unreached(manager=None):
+    """Hooks que o Git executa nesta worktree e que não chegam ao portão, com o motivo."""
+    if not env.is_git():
+        return []
+    manager = manager or hookmanagers.detect()
+    folder, problems = hookmanagers.effective_dir(), []
+    for name in HOOKS:
+        path = folder / name
+        text = _text(path)
+        if not text or not os.access(path, os.X_OK):
+            problems.append(f"o hook {name} não chama o portão: {path} não existe ou não é executável")
+        elif START in text or "verify.py" in text:
+            continue
+        elif not manager:
+            problems.append(f"o hook {name} não chama o portão: outra ferramenta reescreveu {path}")
+        elif not manager.calls(text):
+            problems.append(f"o hook {name} não chama o portão nem o {manager.name}: {path}")
+        elif not manager.registered(name):
+            problems.append(f"o hook {name} não chama o portão: {manager.file} ({manager.name}) não o registra")
+    return problems
+
+
+def framework_refs():
+    """Linha do pre-push refeita das variáveis do pre-commit (framework), que consome a entrada padrão do hook.
+    Ele só informa a primeira referência enviada; sem revisão de origem, o push é de um histórico novo."""
+    if not os.environ.get("PRE_COMMIT"):
+        return []
+    local = os.environ.get("PRE_COMMIT_TO_REF") or env.head()
+    remote = os.environ.get("PRE_COMMIT_FROM_REF") or "0" * 40
+    return [f"{os.environ.get('PRE_COMMIT_LOCAL_BRANCH') or 'HEAD'} {local} "
+            f"{os.environ.get('PRE_COMMIT_REMOTE_BRANCH') or 'HEAD'} {remote}"] if local else []
 
 
 def pushed_ranges(lines, remote=None):

@@ -9,9 +9,8 @@ Actions presente, projeto sem testes automáticos, linguagem sem lint.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
-from . import defaults, env, githooks, plan as planning, tools
+from . import defaults, dependencies, env, githooks, plan as planning, tools
 from .detect import Project
 
 
@@ -20,23 +19,6 @@ def needed_tools(project, gate_plan=None):
     names = set(gate_plan.required_tools())
     names |= set(planning.build("pre-commit", project=project).required_tools())
     return sorted(names)
-
-
-def scope():
-    path = env.data_dir() / "client-scope"
-    value = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
-    return value if value in ("project", "local") else "project"
-
-
-def _exclude_locally(names):
-    path = Path(env.git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude").stdout.strip())
-    current = path.read_text(encoding="utf-8") if path.is_file() else ""
-    missing = [f"/{n}" for n in names if f"/{n}" not in current.splitlines()]
-    if missing:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as stream:
-            stream.write(("" if current.endswith("\n") or not current else "\n")
-                         + "# rogp-gate (escopo local)\n" + "\n".join(missing) + "\n")
 
 
 def lint_defaults(project, check=False):
@@ -79,12 +61,14 @@ def lint_defaults(project, check=False):
         created.append(name)
         done.append(f"Configuração padrão de lint instalada: {name}"
                     + (f" ({defaults.DECORATORS_WHY})" if wanted != content else ""))
-    if created and scope() == "local" and env.is_git():
-        _exclude_locally(created)
+    if created and env.scope() == "local" and env.is_git():
+        env.exclude_locally(created)
     return pending, done
 
 
-def run(check=False, log=print, install=True):
+def run(check=False, log=print, install=True, deps=False, deps_pending=False):
+    """`deps` instala as dependências do projeto que faltam. `deps_pending` as conta como pendência (verify.py);
+    sem ele são aviso: o setup do kit e a propagação olham o kit, e node_modules é estado de cada worktree."""
     report = {"pending": [], "warnings": [], "done": []}
     if os.environ.get("ROGP_GATE", "").lower() in ("off", "0", "false"):
         report["warnings"].append("Portão local desligado por ROGP_GATE=off (uso só nos testes do kit): "
@@ -96,6 +80,14 @@ def run(check=False, log=print, install=True):
     except ValueError as error:
         report["pending"].append(f"Portão: {error}")
         return report
+    # Antes dos hooks: um script `prepare` da instalação (husky, lefthook) pode reescrevê-los.
+    absent = gate_plan.missing_deps
+    if deps and not check:
+        done, problems = dependencies.install(absent, log)
+        report["done"] += done
+        report["pending"] += problems
+        absent = []
+    report["pending" if deps_pending and check else "warnings"] += [item.message() for item in absent]
     try:
         names = needed_tools(project, gate_plan)
         if check or not install:

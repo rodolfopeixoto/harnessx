@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from . import VERSION, env, githooks, iac, plan as planning, provision, runner, tools
@@ -36,6 +37,8 @@ def build_parser():
     c.add_argument("--json", action="store_true")
     s = sub.add_parser("setup", help="instala ferramentas, hooks Git e configs padrão de lint")
     s.add_argument("--check", action="store_true")
+    s.add_argument("--deps", action="store_true",
+                   help="instala também as dependências do projeto que faltam, com o lockfile congelado")
     s.add_argument("--json", action="store_true")
 
     t = sub.add_parser("tools", help="ferramentas fixadas em tools-lock.json")
@@ -85,7 +88,8 @@ def dispatch(args):
         refs = None
         if args.stage == "pre-push":
             lines = [] if sys.stdin.isatty() else sys.stdin.read().splitlines()
-            refs, problems = githooks.pushed_ranges(lines, args.remote)
+            lines = lines or githooks.framework_refs()
+            refs, problems = githooks.pushed_ranges(lines, args.remote or os.environ.get("PRE_COMMIT_REMOTE_NAME"))
             if problems:
                 for problem in problems:
                     print("rogp-gate:", problem, file=sys.stderr)
@@ -126,7 +130,8 @@ def dispatch(args):
         return 0
     if args.command in ("check", "setup"):
         check = args.command == "check" or args.check
-        report = provision.run(check=check, log=lambda m: print(m, file=sys.stderr))
+        report = provision.run(check=check, log=lambda m: print(m, file=sys.stderr), deps_pending=True,
+                               deps=args.command == "setup" and args.deps)
         _print_report(report, args.json)
         return 1 if report["pending"] else 0
     if args.command == "tools":
@@ -163,7 +168,10 @@ def dispatch(args):
             return 1
         current = f"{env.head()}:{runner.fingerprint()}"
         fresh = f"{last.get('head')}:{last.get('fingerprint')}" == current
+        shallow = env.is_git() and env.shallow()
         print(json.dumps({**{k: last[k] for k in ("ts", "stage", "exit", "summary", "head", "logs")},
-                          "current_tree": fresh}, ensure_ascii=False, indent=2))
-        return 0 if last["exit"] == 0 and fresh else 1
+                          "current_tree": fresh, "shallow": shallow}, ensure_ascii=False, indent=2))
+        if shallow:
+            print(env.SHALLOW, file=sys.stderr)
+        return 0 if last["exit"] == 0 and fresh and not shallow else 1
     return 2

@@ -4,7 +4,8 @@
     "corrigir-defeito": {
       "read": [
         "procedures/TASKS_SOFTWARE.md#corrigir-defeito",
-        "briefs/SOFTWARE_TEMPLATE.md"
+        "briefs/SOFTWARE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -14,7 +15,8 @@
     "implementar-mudanca": {
       "read": [
         "procedures/TASKS_SOFTWARE.md#implementar-mudanca",
-        "briefs/SOFTWARE_TEMPLATE.md"
+        "briefs/SOFTWARE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -24,7 +26,8 @@
     "revisar-pr": {
       "read": [
         "procedures/TASKS_SOFTWARE.md#revisar-pr",
-        "briefs/SOFTWARE_TEMPLATE.md"
+        "briefs/SOFTWARE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",
@@ -34,7 +37,8 @@
     "atualizar-dependencia": {
       "read": [
         "procedures/TASKS_SOFTWARE.md#atualizar-dependencia",
-        "briefs/SOFTWARE_TEMPLATE.md"
+        "briefs/SOFTWARE_TEMPLATE.md",
+        "procedures/SOFTWARE_REVIEW.md"
       ],
       "index": [
         "decisions/",

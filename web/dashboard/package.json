@@ -26,5 +26,8 @@
     "typescript": "^5.5.4",
     "vite": "^7.3.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "parse5": "^8.1.1"
   }
 }

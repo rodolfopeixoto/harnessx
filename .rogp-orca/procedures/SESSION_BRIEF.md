@@ -1,5 +1,7 @@
 # Session handoff
 
+Date the handoff with time and zone. Before acting, recheck branch, pull request and issue status against the recorded revision.
+
 Use one deliverable and one acceptance check per brief. Record the current commit, active worktree, relevant profile revision, completed actions, evidence and next step. Resolve the shared hub beside the main checkout or pass its path with `--hub`.
 
 ```sh

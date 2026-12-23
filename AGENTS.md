@@ -137,3 +137,5 @@ The procedure is [LOCAL_GATE.md](.rogp-orca/procedures/LOCAL_GATE.md).
 `AGENTS.md` and `CLAUDE.md` must stay in sync with code reality. If you
 add a subsystem, a sensor pack, or a constraint, update this file in the
 same PR. Drift between docs and code is the #1 risk.
+
+Para mudanças de software, aplique a [rubrica de arquitetura e segurança](.rogp-orca/procedures/SOFTWARE_REVIEW.md) e registre as provas.
