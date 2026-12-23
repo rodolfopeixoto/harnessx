@@ -425,7 +425,7 @@ healthchecks on both, shared network, sqlite volume" \
 
 The generated `docker-compose.yml` will include memory limits — this
 tutorial is written under a project CLAUDE.md that requires them
-(see `/Users/ropeixoto/dev/projects/harnessx/CLAUDE.md` §5). If yours
+(see `$HARNESSX_REPO/CLAUDE.md` §5). If yours
 comes back without them, add the limits by hand before running.
 
 Bring it up carefully, per the sequence documented in that same

@@ -3,7 +3,7 @@
 > Single source of truth. Survives `/clear` and new sessions.
 > If you (Claude or human) lose context, read this top-to-bottom before doing anything else.
 >
-> **Repo:** `/Users/ropeixoto/projects/harnessx`
+> **Repo:** `$HARNESSX_REPO`
 > **Module:** `github.com/ropeixoto/harnessx`
 > **License:** MIT
 > **Status:** ALL PHASES COMPLETE ✅ (Phase 0 → Phase 10)
@@ -679,11 +679,11 @@ make dashboard-test                # vitest (Phase 0 scaffold smoke)
 Manual UX smoke (Phase 1):
 
 ```bash
-mkdir /tmp/hxdemo && cd /tmp/hxdemo && git init
-/Users/ropeixoto/projects/harnessx/bin/harness init
-/Users/ropeixoto/projects/harnessx/bin/harness doctor
-/Users/ropeixoto/projects/harnessx/bin/harness logs --tail 5
-/Users/ropeixoto/projects/harnessx/bin/harness run "anything"   # expect exit 2
+mkdir $TMPDIR/hxdemo && cd $TMPDIR/hxdemo && git init
+$HARNESSX_REPO/bin/harness init
+$HARNESSX_REPO/bin/harness doctor
+$HARNESSX_REPO/bin/harness logs --tail 5
+$HARNESSX_REPO/bin/harness run "anything"   # expect exit 2
 sqlite3 .harness/db/harness.sqlite 'select id, mode, status from sessions;'
 ```
 
@@ -694,7 +694,7 @@ sqlite3 .harness/db/harness.sqlite 'select id, mode, status from sessions;'
 After `/clear` or in a new session, do this in order:
 
 1. **Re-read this file end-to-end.** It is the source of truth.
-2. `cd /Users/ropeixoto/projects/harnessx && ls -la` to confirm repo exists.
+2. `cd $HARNESSX_REPO && ls -la` to confirm repo exists.
 3. `unset GOROOT && make check` — must be green before any new work.
 4. Find the first unticked phase in §9. That is the next task.
 5. Re-read §5 (clean architecture) and §14 (anti-patterns) before writing code.

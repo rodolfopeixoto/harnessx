@@ -106,6 +106,13 @@ def classify_command(command: str):
     return analyze_command(command)[0]
 
 
+def tail_lines(text, size=8000):
+    """Fim de uma saída longa, a partir de uma palavra inteira."""
+    if len(text) <= size:
+        return text
+    return re.sub(r"^\S*", "", text[-size:], count=1)
+
+
 def record_command(command, exit_code, client=None, output_tail=None, session=None):
     """Registra comando de teste/build observado por um hook (outros comandos são ignorados)."""
     kind, piped = analyze_command(command or "")
@@ -113,7 +120,8 @@ def record_command(command, exit_code, client=None, output_tail=None, session=No
         return None
     from .privacy import clean
     command = clean(command)
-    output_tail = clean(output_tail) if output_tail else output_tail
+    # Filtra antes de cortar: um corte no meio do caminho deixaria o resto dele irreconhecível para o filtro.
+    output_tail = clean(tail_lines(output_tail)) if output_tail else output_tail
     entry = {"ts": now_iso(), "kind": kind, "command": command.strip()[:400], "exit": exit_code,
              "head": head(), "client": client, "session": session}
     if piped and not PIPEFAIL.search(command) and not exit_code:
@@ -272,6 +280,8 @@ def write_auto(reason, narrative=None, client=None, session=None, transcript=Non
     record = {"id": f"auto-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{reason}",
               "epoch": time.time(), "evidence": evidence,
               "narrative": {**inherited, **(narrative or {})}}
+    from .privacy import clean
+    record["evidence"], record["narrative"] = clean(record["evidence"]), clean(record["narrative"])
     target = auto_dir() / f"{record['id']}.json"
     target.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (auto_dir() / f"{record['id']}.md").write_text(render(record), encoding="utf-8")

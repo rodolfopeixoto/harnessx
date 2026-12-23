@@ -23,10 +23,11 @@ import os
 from pathlib import Path, PurePosixPath
 import json
 import re
+import shlex
 import shutil
 import subprocess
 
-from . import defaults, env, gitenv, tools
+from . import defaults, dependencies, env, gitenv, hostpaths, tools
 from .detect import Project
 
 PHASES = ("deps", "tests", "lint", "types", "security", "advisory")
@@ -37,7 +38,7 @@ STAGES = ("full", "pre-push", "pre-commit")
 LINTED = ("python", "javascript", "typescript", "go", "rust", "ruby", "shell", "yaml", "json", "toml", "markdown",
           "docker", "terraform")
 SECURITY_IDS = ("security:secrets", "security:secrets-history", "security:secrets-worktree", "security:sast",
-                "security:deps", "security:dockerfile", "security:iac", "security:govulncheck")
+                "security:deps", "security:host-paths", "security:dockerfile", "security:iac", "security:govulncheck")
 
 
 @dataclass
@@ -77,6 +78,7 @@ class Plan:
     project: Project | None = None
     skip: set = field(default_factory=set)
     covered: set = field(default_factory=set)
+    missing_deps: list = field(default_factory=list)
 
     def add(self, step):
         if step.id in self.skip:
@@ -116,18 +118,24 @@ def _commands(plan, section, phase):
 
 # ------------------------------------------------------------------ dependências
 def deps_steps(plan):
+    """Primeira fase: dependências que os outros passos usam. Um passo daqui que falha encerra o portão."""
     project = plan.project
-    if project.package is None or (project.root / "node_modules").is_dir():
-        return
-    if not project.lockfile():
-        plan.pending.append("Node sem lockfile: rode `npm install` (ou pnpm/yarn) e versione o lockfile para instalações "
-                            "reproduzíveis")
-        return
-    manager = project.package_manager()
-    argv = {"pnpm": ["pnpm", "install", "--frozen-lockfile"], "yarn": ["yarn", "install", "--frozen-lockfile"],
-            "bun": ["bun", "install", "--frozen-lockfile"], "npm": ["npm", "ci"]}[manager]
-    plan.add(Step("deps:node", "deps", f"instalar dependências Node ({manager}, lockfile congelado)", argv,
-                  origin="projeto"))
+    plan.missing_deps = [item for item in dependencies.missing(plan) if item.id not in plan.skip]
+    if project.package is not None and not dependencies.node_installed("."):
+        if not project.lockfile():
+            plan.pending.append("Node sem lockfile: rode `npm install` (ou pnpm/yarn) e versione o lockfile para "
+                                "instalações reproduzíveis")
+        else:
+            plan.add(Step("deps:node", "deps",
+                          f"instalar dependências Node ({project.package_manager()}, lockfile congelado)",
+                          project.node_install(), origin="projeto"))
+    for item in plan.missing_deps:
+        if item.automatic and item.id != "deps:node":
+            plan.add(Step(item.id, "deps", f"baixar dependências {dependencies.TITLES[item.ecosystem]} em "
+                          f"{item.folder}", shlex.split(item.command), cwd=item.folder, origin="projeto"))
+        elif not item.automatic:
+            plan.add(Step(item.id, "deps", f"dependências {dependencies.TITLES[item.ecosystem]} em {item.folder}",
+                          builtin="missing", shell=item.message(), origin="projeto"))
 
 
 # ------------------------------------------------------------------ testes
@@ -511,9 +519,14 @@ def type_steps(plan):
 
 
 # ------------------------------------------------------------------ segurança
-def security_steps(plan, refs=None):
+def security_steps(plan, refs=None, staged=None):
     project = plan.project
     stage = plan.stage
+    hostpaths.exceptions(project.config)
+    names = project.files if staged is None else staged
+    if names:
+        plan.add(Step("security:host-paths", "security", "caminhos absolutos da máquina em arquivo versionado",
+                      builtin="host_paths", files=names))
     gitleaks = tools.path("gitleaks")
     common = ["--redact", "--no-banner", "--exit-code", "1", "--log-level", "warn"]
     if stage == "pre-commit":
@@ -526,7 +539,12 @@ def security_steps(plan, refs=None):
                           f"gitleaks (commits enviados: {log_opts})",
                           [gitleaks, "git", f"--log-opts={log_opts}", *common], tools=("gitleaks",)))
     else:
-        if env.is_git() and env.head():
+        if env.is_git() and env.head() and env.shallow():
+            # Raso: o gitleaks só veria a partir do commit raso e aprovaria calado. Reprova, sem aviso brando.
+            plan.pending.append(env.SHALLOW)
+            plan.add(Step("security:secrets-history", "security", "gitleaks (histórico da branch atual)",
+                          builtin="missing", shell=env.SHALLOW))
+        elif env.is_git() and env.head():
             # Só a branch atual: sem --log-opts o gitleaks varre todas as refs, inclusive internas
             # (refs/orca/*, stash, branches de outras sessões) que não serão publicadas.
             plan.add(Step("security:secrets-history", "security", "gitleaks (histórico da branch atual)",
@@ -582,13 +600,13 @@ def build(stage="full", refs=None, project=None):
     if stage == "pre-commit":
         staged = env.staged_files()
         lint_steps(plan, files=staged)
-        security_steps(plan)
+        security_steps(plan, staged=staged)
         return plan
-    deps_steps(plan)
     test_steps(plan)
     lint_steps(plan)
     policy_steps(plan)
     type_steps(plan)
     security_steps(plan, refs)
     _commands(plan, "advisory", "advisory")
+    deps_steps(plan)
     return plan

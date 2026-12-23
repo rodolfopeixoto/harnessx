@@ -9,8 +9,11 @@
   A base de vulnerabilidades é dado, como a do osv-scanner: atualizada quando tem mais de 24 h e há rede;
   sem rede, usa o cache e avisa; sem cache, falha.
 
-Dispensa de achado: só por `.trivyignore` na raiz, cada entrada com o motivo num comentário logo acima e o
-prazo em `exp:AAAA-MM-DD`. Entrada sem motivo ou sem prazo reprova o passo.
+Dispensa de achado, na raiz do projeto:
+- `.trivyignore.yaml` (formato do Trivy): por arquivo. Cada entrada precisa de `id`, `paths` e `statement` (a
+  justificativa); `expired_at` é opcional. Entrada sem `paths` ou sem `statement` reprova o passo.
+- `.trivyignore`: por ID, no repositório inteiro. Cada entrada com o motivo num comentário logo acima e o prazo em
+  `exp:AAAA-MM-DD`. Entrada sem motivo ou sem prazo reprova o passo.
 """
 from __future__ import annotations
 
@@ -65,23 +68,23 @@ package user.rogp.compose.{package}
 import rego.v1
 
 services := input.services if {{
-	is_object(input.services)
+    is_object(input.services)
 }} else := {{}}
 
 """
 
 _MOUNT = """
 mount_source(volume) := source if {
-	is_string(volume)
-	parts := split(volume, ":")
-	count(parts) > 1
-	source := trim_right(parts[0], "/")
+    is_string(volume)
+    parts := split(volume, ":")
+    count(parts) > 1
+    source := trim_right(parts[0], "/")
 }
 
 mount_source(volume) := source if {
-	is_object(volume)
-	volume.type == "bind"
-	source := trim_right(volume.source, "/")
+    is_object(volume)
+    volume.type == "bind"
+    source := trim_right(volume.source, "/")
 }
 """
 
@@ -93,9 +96,9 @@ COMPOSE_CHECKS = {
         "description": "privileged dá ao contêiner todos os dispositivos e capacidades do host.",
         "action": "Remova privileged e conceda só a capacidade necessária em cap_add.",
     }, """deny contains res if {
-	some name, service in services
-	service.privileged == true
-	res := result.new(sprintf("serviço %q com privileged: true", [name]), service)
+    some name, service in services
+    service.privileged == true
+    res := result.new(sprintf("serviço %q com privileged: true", [name]), service)
 }
 """),
     "socket": ({
@@ -104,11 +107,11 @@ COMPOSE_CHECKS = {
         "description": "Quem fala com o socket do motor de contêineres controla o host.",
         "action": "Não monte o socket; use um proxy de API com permissões mínimas se precisar.",
     }, """deny contains res if {
-	some name, service in services
-	some volume in service.volumes
-	source := mount_source(volume)
-	regex.match(`(docker|podman|containerd)\\.sock$`, source)
-	res := result.new(sprintf("serviço %q monta %s", [name, source]), service)
+    some name, service in services
+    some volume in service.volumes
+    source := mount_source(volume)
+    regex.match(`(docker|podman|containerd)\\.sock$`, source)
+    res := result.new(sprintf("serviço %q monta %s", [name, source]), service)
 }
 """ + _MOUNT),
     "host-namespaces": ({
@@ -117,10 +120,10 @@ COMPOSE_CHECKS = {
         "description": "network_mode, pid, ipc, userns_mode ou cgroup host tiram o isolamento do contêiner.",
         "action": "Remova o modo host e publique só as portas necessárias.",
     }, """deny contains res if {
-	some name, service in services
-	some key in ["network_mode", "pid", "ipc", "userns_mode", "cgroup"]
-	service[key] == "host"
-	res := result.new(sprintf("serviço %q com %s: host", [name, key]), service)
+    some name, service in services
+    some key in ["network_mode", "pid", "ipc", "userns_mode", "cgroup"]
+    service[key] == "host"
+    res := result.new(sprintf("serviço %q com %s: host", [name, key]), service)
 }
 """),
     "capabilities": ({
@@ -132,10 +135,10 @@ COMPOSE_CHECKS = {
     }, """dangerous := {"ALL", "SYS_ADMIN", "SYS_PTRACE", "SYS_MODULE", "SYS_RAWIO", "NET_ADMIN", "DAC_READ_SEARCH", "BPF"}
 
 deny contains res if {
-	some name, service in services
-	some capability in service.cap_add
-	trim_prefix(upper(capability), "CAP_") in dangerous
-	res := result.new(sprintf("serviço %q com cap_add %s", [name, capability]), service)
+    some name, service in services
+    some capability in service.cap_add
+    trim_prefix(upper(capability), "CAP_") in dangerous
+    res := result.new(sprintf("serviço %q com cap_add %s", [name, capability]), service)
 }
 """),
     "security-opt": ({
@@ -144,10 +147,10 @@ deny contains res if {
         "description": "security_opt unconfined ou label disable desliga o confinamento do contêiner.",
         "action": "Remova a opção de security_opt.",
     }, """deny contains res if {
-	some name, service in services
-	some option in service.security_opt
-	regex.match(`^(seccomp|apparmor|systempaths)[:=]unconfined$|^label[:=]disable$`, lower(option))
-	res := result.new(sprintf("serviço %q com security_opt %s", [name, option]), service)
+    some name, service in services
+    some option in service.security_opt
+    regex.match(`^(seccomp|apparmor|systempaths)[:=]unconfined$|^label[:=]disable$`, lower(option))
+    res := result.new(sprintf("serviço %q com security_opt %s", [name, option]), service)
 }
 """),
     "host-paths": ({
@@ -158,12 +161,12 @@ deny contains res if {
     }, """sensitive := {"", "/etc", "/proc", "/sys", "/boot", "/dev", "/root", "/var/lib/docker"}
 
 deny contains res if {
-	some name, service in services
-	some volume in service.volumes
-	source := mount_source(volume)
-	startswith(concat("", [source, "/"]), "/")
-	source in sensitive
-	res := result.new(sprintf("serviço %q monta %s do host", [name, shown(source)]), service)
+    some name, service in services
+    some volume in service.volumes
+    source := mount_source(volume)
+    startswith(concat("", [source, "/"]), "/")
+    source in sensitive
+    res := result.new(sprintf("serviço %q monta %s do host", [name, shown(source)]), service)
 }
 
 shown(source) := "/" if source == ""
@@ -268,16 +271,216 @@ def ignore_problems(text):
     return problems
 
 
+def _line_of(problem):
+    match = re.match(r"^[^:]+:(\d+):", problem)
+    return int(match.group(1)) if match else 0
+
+
+def text_ignore(text, today=None):
+    """IDs do `.trivyignore` ainda no prazo, com o motivo do comentário acima (o Trivy não lê o comentário)."""
+    today = today or date.today()
+    found, reason = [], ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            reason = ""
+            continue
+        if line.startswith("#"):
+            reason = reason or line.lstrip("#").strip()
+            continue
+        match = _EXP.search(line)
+        try:
+            if match and today > date.fromisoformat(match.group(1)):
+                continue  # vencida: o achado volta a reprovar
+        except ValueError:
+            continue  # data inválida já reprova em ignore_problems
+        found.append((line.split()[0], reason))
+    return found
+
+
+YAML_IGNORE = ".trivyignore.yaml"
+_SECTIONS = ("misconfigurations", "vulnerabilities", "secrets", "licenses")
+_FIELDS = ("id", "paths", "statement", "expired_at")
+_KEY = re.compile(r"^([A-Za-z_]+):(?:\s+(.*))?$")
+_DOUBLE = re.compile(r'^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$')
+_SINGLE = re.compile(r"^'((?:[^']|'')*)'\s*(?:#.*)?$")
+
+
+def _scalar(raw):
+    raw = raw.strip()
+    if raw.startswith('"'):
+        match = _DOUBLE.match(raw)
+        if not match:
+            raise ValueError(raw)
+        return json.loads(f'"{match.group(1)}"')
+    if raw.startswith("'"):
+        match = _SINGLE.match(raw)
+        if not match:
+            raise ValueError(raw)
+        return match.group(1).replace("''", "'")
+    return re.sub(r"(^|\s+)#.*$", "", raw).strip()
+
+
+def _flow_list(raw):
+    inner = re.sub(r"\s+#.*$", "", raw.strip())
+    if not (inner.startswith("[") and inner.endswith("]")):
+        raise ValueError(raw)
+    inner = inner[1:-1].strip()
+    return [_scalar(part) for part in inner.split(",")] if inner else []
+
+
+def _value(raw):
+    raw = (raw or "").strip()
+    if raw.startswith("["):
+        return _flow_list(raw)
+    return _scalar(raw)
+
+
+def parse_yaml_ignore(text):
+    """Lê o `.trivyignore.yaml` no formato do Trivy (seções com listas de entradas `id`, `paths`, `statement`,
+    `expired_at`), sem depender de PyYAML. O que foge desse formato vira problema com a linha, nunca é ignorado.
+    Devolve (entradas como (seção, linha, campos), problemas)."""
+    entries, problems = [], []
+    section = item = open_list = block = None
+    key_col = dash_col = 0
+
+    def problem(number, message):
+        problems.append(f"{YAML_IGNORE}:{number}: {message}")
+
+    def finish_block():
+        key, style, parts = block
+        lines = [part for part in parts]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        item[key] = ("\n" if style == "|" else " ").join(line.strip() for line in lines)
+
+    for number, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        col = len(raw) - len(raw.lstrip(" "))
+        if block:
+            if not stripped or col > key_col:
+                block[2].append(raw)
+                continue
+            finish_block()
+            block = None
+        if not stripped or stripped.startswith("#"):
+            continue
+        if raw.lstrip(" ").startswith("\t"):
+            problem(number, "tab na indentação; use espaços")
+            continue
+        if col == 0 and not stripped.startswith("-"):
+            match = _KEY.match(stripped)
+            value = re.sub(r"\s*#.*$", "", match.group(2) or "") if match else ""
+            if not match or match.group(1) not in _SECTIONS or value not in ("", "[]"):
+                problem(number, f"`{stripped}` não é seção do Trivy ({', '.join(_SECTIONS)})")
+                section = None
+                continue
+            section, item, open_list = match.group(1), None, None
+            continue
+        if section is None:
+            problem(number, f"`{stripped}` fora de uma seção ({', '.join(_SECTIONS)})")
+            continue
+        if stripped == "-" or stripped.startswith("- "):
+            body = stripped[1:].strip()
+            if open_list is not None and col > dash_col:
+                try:
+                    item[open_list].append(_scalar(body))
+                except ValueError:
+                    problem(number, f"valor inválido em `{stripped}`")
+                continue
+            dash_col, key_col, open_list = col, col + 2, None
+            item = {"_line": number}
+            entries.append((section, number, item))
+            if not body:
+                continue
+            stripped = body
+        elif item is None or col != key_col:
+            problem(number, f"indentação inesperada em `{stripped}`")
+            continue
+        match = _KEY.match(stripped)
+        if not match:
+            problem(number, f"`{stripped}` não é `campo: valor`")
+            continue
+        key, value = match.group(1), (match.group(2) or "").strip()
+        if key not in _FIELDS:
+            problem(number, f"campo `{key}` não aceito (use {', '.join(_FIELDS)})")
+            continue
+        open_list = None
+        if not value or value.startswith("#"):
+            item[key] = []
+            open_list = key
+        elif re.match(r"^[|>][-+]?\s*(#.*)?$", value):
+            block = (key, value[0], [])
+        else:
+            try:
+                item[key] = _value(value)
+            except ValueError:
+                problem(number, f"valor inválido em `{stripped}`")
+    if block:
+        finish_block()
+    return entries, problems
+
+
+def yaml_ignore(text, today=None):
+    """Entradas válidas e ainda no prazo do `.trivyignore.yaml`, e os problemas: cada entrada precisa de `id`,
+    de `paths` (a dispensa vale só para esses arquivos) e de `statement` (a justificativa)."""
+    today = today or date.today()
+    entries, problems = parse_yaml_ignore(text)
+    valid = {name: [] for name in _SECTIONS}
+    for section, number, item in entries:
+        where = f"{YAML_IGNORE}:{number}: {section}"
+        ident = item.get("id")
+        if not isinstance(ident, str) or not ident:
+            problems.append(f"{where}: entrada sem `id`")
+            continue
+        paths = item.get("paths")
+        statement = item.get("statement")
+        bad = []
+        if not isinstance(paths, list) or not [p for p in paths if p]:
+            bad.append("sem `paths` (a dispensa vale só para os arquivos listados; para o repositório inteiro, "
+                       "use o .trivyignore com motivo e prazo)")
+        elif any(not isinstance(p, str) or not p or p.startswith("/") or ".." in PurePosixPath(p).parts
+                 for p in paths):
+            bad.append("`paths` precisa de caminhos relativos à raiz do repositório, sem `..`")
+        if not isinstance(statement, str) or not statement.strip():
+            bad.append("sem `statement` (a justificativa de por que o achado não se aplica)")
+        expired = item.get("expired_at")
+        until = None
+        if expired is not None:
+            try:
+                until = date.fromisoformat(str(expired))
+            except ValueError:
+                bad.append(f"`expired_at` inválido ({expired}); use AAAA-MM-DD")
+        if bad:
+            problems += [f"{where} {ident}: {message}" for message in bad]
+            continue
+        if until and today > until:
+            continue  # vencida: o achado volta a reprovar
+        valid[section].append({"id": ident, "paths": paths, "statement": statement.strip()})
+    return valid, sorted(problems, key=_line_of)
+
+
 def ignorefile(folder: Path):
-    """Arquivo de dispensa usado pelo Trivy: equivalentes do hadolint + `.trivyignore` do projeto.
-    Devolve (caminho, problemas do .trivyignore do projeto)."""
+    """Arquivo de dispensa usado pelo Trivy, em YAML (o único formato com dispensa por arquivo): equivalentes do
+    hadolint, `.trivyignore` (vale no repositório inteiro) e `.trivyignore.yaml` (vale só nos `paths` de cada
+    entrada) do projeto. Devolve (caminho, problemas). Os arquivos do projeto nunca são alterados."""
     own = env.ROOT / ".trivyignore"
     text = own.read_text(encoding="utf-8") if own.is_file() else ""
-    lines = ["# Checagens de Dockerfile que o hadolint já reprova (GATE-004)"]
-    lines += [f"{check}  # hadolint {rule}" for check, rule in sorted(HADOLINT_EQUIVALENT.items())]
-    path = folder / "trivyignore"
-    path.write_text("\n".join(lines) + "\n\n" + text, encoding="utf-8")
-    return path, ignore_problems(text)
+    problems = ignore_problems(text)
+    scoped = env.ROOT / YAML_IGNORE
+    combined, extra = yaml_ignore(scoped.read_text(encoding="utf-8")) if scoped.is_file() else (
+        {name: [] for name in _SECTIONS}, [])
+    problems += extra
+    if (env.ROOT / ".trivyignore.yml").is_file():
+        problems.append(f".trivyignore.yml: o portão só lê {YAML_IGNORE}; renomeie o arquivo")
+    combined["misconfigurations"] += [{"id": check, "statement": f"hadolint {rule} já reprova (GATE-004)"}
+                                      for check, rule in sorted(HADOLINT_EQUIVALENT.items())]
+    for ident, reason in text_ignore(text):
+        for name in _SECTIONS:  # o .trivyignore vale para qualquer tipo de achado
+            combined[name].append({"id": ident, "statement": reason})
+    path = folder / "trivyignore.yaml"  # JSON é YAML válido; o Trivy escolhe o formato pela extensão
+    path.write_text(json.dumps(combined, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return path, problems
 
 
 # ------------------------------------------------------------------ portão: trivy config
@@ -301,7 +504,7 @@ def config_scan(project, work: Path):
     work.mkdir(parents=True, exist_ok=True)
     ignore, problems = ignorefile(work)
     if problems:
-        return 1, ("Dispensa sem motivo ou sem prazo no .trivyignore (procedures/LOCAL_GATE.md#falsos-positivos):\n"
+        return 1, ("Dispensa inválida (procedures/LOCAL_GATE.md#falsos-positivos):\n"
                    + "\n".join(problems))
     base = [tools.path("trivy"), "config", "--cache-dir", str(cache_dir()), "--cache-backend", "memory", *COMMON,
             "--severity", SEVERITY, "--exit-code", str(FOUND), "--ignorefile", str(ignore), "--format", "json"]
@@ -331,8 +534,8 @@ def config_scan(project, work: Path):
         if result and code == 0:
             code = 1
     if code == 1:
-        chunks.append("Corrija a configuração. Para dispensar um falso positivo: .trivyignore com motivo e prazo "
-                      "(procedures/LOCAL_GATE.md#falsos-positivos).")
+        chunks.append("Corrija a configuração. Para dispensar um falso positivo: .trivyignore.yaml com id, paths e "
+                      "statement, ou .trivyignore com motivo e prazo (procedures/LOCAL_GATE.md#falsos-positivos).")
     return code, "\n".join(chunks)
 
 
@@ -455,7 +658,7 @@ def scan_image(target, sbom=None, platform=None, log=print, out=print):
     try:
         ignore, bad = ignorefile(work)
         if bad:
-            out("Dispensa sem motivo ou sem prazo no .trivyignore:\n" + "\n".join(bad))
+            out("Dispensa inválida (procedures/LOCAL_GATE.md#falsos-positivos):\n" + "\n".join(bad))
             return 2
         ok, message = ensure_db(log)
         if not ok:

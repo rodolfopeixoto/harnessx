@@ -347,10 +347,10 @@ Newest milestones at the top. Dates are when the milestone landed in repo.
   (FastAPI), `rails` (Rails 7 API), `go` (net/http), `rust` (Axum),
   `ruby` (Sinatra) — plus a `react` frontend that talks to all five
   via `VITE_API_BASE`. One shared backlog at
-  `/tmp/todoist-features.md` is fed to `harness drive --features
+  `$TMPDIR/todoist-features.md` is fed to `harness drive --features
   --continue-on-fail` per repo so the same prompts produce the
   same surface across stacks. Ends with a cross-stack
-  `/tmp/todoist-smoke.sh` that hits the contract on every base
+  `$TMPDIR/todoist-smoke.sh` that hits the contract on every base
   URL and a jq one-liner that aggregates per-stack spend from
   `.harness/sessions/*.jsonl`.
 
@@ -1607,7 +1607,7 @@ Implements Layer 3 of the "Code as Agent Harness" paper (arXiv 2605.18747): comp
 
 - **Apple Container fallback**: `AppleContainer.Available` now runs a `container list --format json` probe in addition to the version check. When the probe fails (the daemon is unhealthy or the CLI flags do not match our shape), `Detect()` returns `docker` as the auto-pick. Resolves the `container list: exit status 1` operators saw when apple_container was the picked runtime but unable to actually list.
 - **`/api/secrets/names` shape**: every detected backend appears in the response (env / keychain / encrypted_file on macOS; env / secret_service / encrypted_file on Linux) with `[]` instead of `null` when no secrets are stored. Stable dashboard rendering.
-- **Dog-food smoke** in `/tmp/dogfood`: `harness init`, `project add`, `install list`, `runtime info`, `secret info`, `execute --apply`, `dashboard /api/*` all walk green now.
+- **Dog-food smoke** in `$TMPDIR/dogfood`: `harness init`, `project add`, `install list`, `runtime info`, `secret info`, `execute --apply`, `dashboard /api/*` all walk green now.
 
 ## 2026-06-15 — v0.15.0 — Windows binaries + Homebrew formula generator (P45)
 

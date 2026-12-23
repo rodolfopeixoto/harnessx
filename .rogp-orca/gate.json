@@ -8,10 +8,32 @@
     ]
   },
   "types": {
-    "commands": ["make dashboard-typecheck"]
+    "commands": [
+      "make dashboard-typecheck"
+    ]
   },
   "exclude": [
     "testdata/**",
     "Formula/harness.rb"
-  ]
+  ],
+  "host_paths": {
+    "allow": [
+      {
+        "path": ".harness/artifacts/specs/*-final-report.md",
+        "reason": "relatório histórico de execução, mantido como evidência"
+      },
+      {
+        "path": ".rogp-orca/tools/context_engine/privacy.py",
+        "reason": "exemplos fictícios do filtro de caminhos do kit"
+      },
+      {
+        "path": "internal/adapters/execprobe/probe_test.go",
+        "reason": "caminho fictício usado como entrada do teste"
+      },
+      {
+        "path": "internal/agents/yaml/*_test.go",
+        "reason": "caminhos fictícios usados como entrada do teste"
+      }
+    ]
+  }
 }

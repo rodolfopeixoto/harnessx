@@ -20,8 +20,12 @@ SECRET = re.compile(
     r"(sk-[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9\-]{10,}|"
     r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}|"
     r"(?i:(password|senha|token|secret|api[_-]?key)\s*[:=]\s*\S+)|[\w.+-]+@[\w-]+\.[\w.-]+)")
-# Caminho absoluto como token de comando: começa em / depois de espaço, aspas, = ou início.
-PATH = re.compile(r"(?<![\w.~$:/-])/[^\s'\"`;|&<>(),]+")
+# Onde um caminho absoluto pode começar: depois de espaço, aspas, `=`, `:` ou início; de um `\\n` escrito por
+# extenso (saída em JSON); ou de uma opção curta colada (`-I/home/ana`).
+START = r"(?:(?<![\w.~$/-])|(?<=\\[nrt])|(?<=[\s'\"=]-[A-Za-z]))"
+# Um esquema sem servidor (`file:///srv/x`, `webpack-internal:///srv/x`) faz parte do caminho.
+PATH = re.compile(START + r"(?:[A-Za-z][\w+.-]*://)?(/(?!/)[^\s'\"`;|&<>(),\\]+)")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 TMP = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/var/tmp/")
 HOST = ("/srv/", "/home/", "/Users/", "/opt/", "/mnt/", "/Volumes/", "/root/", "/var/", "/private/",
         "/data/", "/workspace/", "/workspaces/", "/media/", "/nix/store/")
@@ -104,7 +108,7 @@ def scrub_paths(text: str, root=None, home=None, tmp=None) -> str:
     temps = [t.rstrip("/") + "/" for t in ([tmp] if tmp else [tempfile.gettempdir(), os.environ.get("TMPDIR") or ""]) if t]
 
     def replace(match):
-        path = match.group(0)
+        path = match.group(1)
         for base in roots:
             if path == base:
                 return "."
@@ -116,9 +120,29 @@ def scrub_paths(text: str, root=None, home=None, tmp=None) -> str:
             return "$HOME" + path[len(home):]
         if path.startswith(HOST) or path in {h.rstrip("/") for h in HOST}:
             return "<fora-do-projeto>"
-        return path
+        return match.group(0)
 
-    return PATH.sub(replace, text or "")
+    # Cor do terminal colada no caminho ("\\x1b[36m/srv/x") esconderia o começo dele.
+    text = ANSI.sub("", text or "")
+    # O token de PATH para no espaço: raiz, HOME ou tmp com espaço ("/home/um caminho") seriam cortados ao meio
+    # e o resto vazaria. Esses caminhos conhecidos são trocados antes, pelo texto inteiro.
+    known = [(base, lambda rest: rest[1:] or ".") for base in roots]
+    known += [(t.rstrip("/"), lambda rest: "<tmp>") for t in temps]
+    if home and home != "/":
+        known.append((home, lambda rest: "$HOME" + rest))
+    for base, mapped in sorted(known, key=lambda item: len(item[0]), reverse=True):
+        if not any(ch.isspace() for ch in base):
+            continue
+        pattern = re.compile(START + r"(?:[A-Za-z][\w+.-]*://)?" + re.escape(base) + r"(/[^\s'\"`;|&<>(),]*)?(?![^\s'\"`;|&<>(),/])")
+        text = pattern.sub(lambda match, mapped=mapped: mapped(match.group(1) or ""), text)
+    text = PATH.sub(replace, text)
+    # A raiz e o HOME desta máquina não saem nem no meio de outro texto (`http://localhost:5173/@fs/srv/...`).
+    # Só com duas pastas ou mais: `/app` ou `/root` apareceriam em endereços que não são caminhos daqui.
+    for base, mapped in [(b, "") for b in roots] + [(home, "$HOME/")]:
+        if base.count("/") >= 2:
+            text = re.sub(r"(\w?)" + re.escape(base) + r"(?:/|(?![\w.-]))",
+                          lambda m, mapped=mapped: (m.group(1) + "/" if m.group(1) else "") + mapped, text)
+    return text
 
 
 def clean(value, **where):

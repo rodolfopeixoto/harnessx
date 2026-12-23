@@ -230,8 +230,11 @@ def record(args):
         raise ValueError("Reduza o checkpoint a 8192 bytes. Registre detalhes no artefato.")
     evidence = engine_evidence()
     if evidence:
-        # Mesma evidência do motor de contexto: HEAD, diff, testes observados e sessão.
-        data = evidence.collect("record")
+        # Mesma evidência do motor de contexto: HEAD, diff, testes observados e sessão. O arquivo vai para o Git:
+        # nada entra sem o filtro de segredos e de caminhos da máquina.
+        from context_engine.privacy import clean
+        content = clean(content)
+        data = clean(evidence.collect("record"))
         content += "## Evidência\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=1) + "\n```\n"
     with target.open("x", encoding="utf-8") as out:
         out.write(content)

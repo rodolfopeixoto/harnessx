@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from . import env, gitenv, iac, plan as planning, tools
+from . import env, githooks, gitenv, hostpaths, iac, plan as planning, tools
 
 CHUNK = 400
 TAIL_LINES = 60
@@ -86,6 +86,8 @@ def _builtin(step, project):
         return _osv()
     if name == "govulncheck":
         return _govulncheck(step)
+    if name == "host_paths":
+        return hostpaths.scan(step.files, project.config)
     if name == "trivy_config":
         return iac.config_scan(project, gate_dir() / "trivy")
     raise ValueError(f"verificação interna desconhecida: {name}")
@@ -118,7 +120,8 @@ def log_name(step_id):
 MISSING_PLUGIN = re.compile(r"cannot load such file -- ([\w./-]+)|Failed to load plugin `([^`]+)`"
                             r"|Gem::MissingSpecError.*?'([\w.-]+)'|[Cc]ould not find (?:gem )?'([\w.-]+)'")
 
-STACK_FRAME = re.compile(r"^\s*(from )?\S+:\d+:in [`'<]")
+# Linha de pilha do Ruby: `<caminho>:<linha>:in '<método>'`. O caminho pode ter espaço (HOME "um caminho").
+STACK_FRAME = re.compile(r"^\s*(from )?.+:\d+:in [`'<]")
 
 
 def _rubocop(step):
@@ -346,6 +349,12 @@ def _execute(step, project, verbose):
     return code, output, round(time.time() - started, 1)
 
 
+def _tail(output, size=1500):
+    """Últimas linhas da saída, começando numa palavra inteira."""
+    text = "\n".join(output.rstrip().splitlines()[-15:])
+    return text if len(text) <= size else re.sub(r"^\S*", "", text[-size:], count=1)
+
+
 def _save_log(path, text):
     """Grava o log do passo. Falhou: devolve o motivo, que reprova só esse passo."""
     try:
@@ -371,16 +380,25 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
     missing = {}
     providers = plan.required_tools()
     state = tools.status(providers)
-    if install and not all(state.values()):
+    # Faltam dependências que o portão não instala: nada mais vai rodar, então não baixa ferramentas agora.
+    blocked = any(s.phase == "deps" and s.builtin for s in plan.steps)
+    if install and not blocked and not all(state.values()):
         say("Instalando ferramentas fixadas do portão (tools-lock.json)…")
         for problem in tools.ensure([p for p, ok in state.items() if not ok], log=lambda m: say("  " + m)):
             missing[problem.split(":", 1)[0]] = problem
     else:
         missing = {p: f"{p}: não instalado (rode `verify.py tools install`)" for p, ok in state.items() if not ok}
     say(f"Portão local · estágio {plan.stage} · {env.ROOT}")
-    results, failed = [], False
+    results, failed, stopped = [], False, False
     current = None
     for step in plan.ordered():
+        if step.phase != "deps" and not stopped and any(r["status"] == "falhou" for r in results
+                                                        if r["phase"] == "deps"):
+            stopped = True
+            say("\nDependências do projeto ausentes: nenhuma outra etapa rodou. Instale-as e rode o portão de novo.")
+        if stopped:
+            results.append({"id": step.id, "phase": step.phase, "status": "não executado", "seconds": 0})
+            continue
         if current != step.phase:
             current = step.phase
             say(f"\n== {planning.PHASE_TITLES[step.phase]}")
@@ -417,7 +435,11 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
         results.append({"id": step.id, "phase": step.phase,
                         "status": "ok" if ok else ("aviso" if advisory else "falhou"), "exit": code,
                         "seconds": seconds, "origin": step.origin, "command": step.describe()[:300],
-                        "tail": "" if ok else "\n".join(output.rstrip().splitlines()[-15:])[-1500:]})
+                        "tail": "" if ok else _tail(output)})
+    # No fim: a instalação de dependências desta rodada pode ter reescrito os hooks.
+    hooks = [f"{reason}; rode `python3 {env.tools_rel()}/verify.py hooks install`" for reason in githooks.unreached()]
+    for reason in hooks:
+        say(f"Aviso: {reason}")
     for note in plan.notes:
         say(f"Nota: {note}")
     for pending in plan.pending:
@@ -432,10 +454,20 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
     report = {"ts": now_iso(), "kind": "gate", "stage": plan.stage, "exit": exit_code, "summary": summary,
               "command": f"python3 {env.tools_rel()}/verify.py --stage {plan.stage}", "head": env.head(),
               "fingerprint": fingerprint(), "steps": results, "pending": plan.pending, "notes": plan.notes,
+              "warnings": hooks,
               "logs": str(logs), "client": os.environ.get("ROGP_GATE_CLIENT")}
     if record:
         _record(report)
     return report
+
+
+def _clean(text):
+    """Filtro de segredos e caminhos do motor de contexto: a evidência alimenta checkpoints versionados."""
+    try:
+        from context_engine.privacy import clean
+    except ImportError:
+        return ""
+    return clean(text, root=env.ROOT)
 
 
 def _record(report):
@@ -447,7 +479,8 @@ def _record(report):
                                      "fingerprint")}
     failed = [s for s in report["steps"] if s["status"] == "falhou"]
     if failed:
-        entry["tail"] = "\n".join(f"{s['id']}: {s['tail'][-200:]}" for s in failed)[-600:]
+        # O filtro vem antes do corte, que poderia partir um caminho ao meio.
+        entry["tail"] = "\n".join(f"{s['id']}: {_clean(s['tail'])[-200:]}" for s in failed)[-600:]
     with (env.data_dir() / "evidence.jsonl").open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
