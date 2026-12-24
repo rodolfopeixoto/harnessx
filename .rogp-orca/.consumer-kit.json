@@ -23,7 +23,7 @@
     "procedures/INTERVIEW.md": "b7fb4311b037f5966ee29c7f3d06032ea2b06d9cfd25059cb04c1c11674be92a",
     "procedures/LOCAL_GATE.md": "5ed430f38fac25bf411e82e4943d2c7807cff7ac5f52a454585a7b35f8dfb062",
     "procedures/SESSION_BRIEF.md": "04b42e9a5ecbb40f9d951afce0b245e020ad48e04f7dba4c075d4ed679441e00",
-    "procedures/SOFTWARE_REVIEW.md": "89e407be1beeeef41bf43e9d136d9af9dfa812512f76ce039906efa4c39e8cf8",
+    "procedures/SOFTWARE_REVIEW.md": "728efcfeb049bf0936a18d407de1fda1f0009386764d09fa851ea76e81d27787",
     "procedures/TASKS_SOFTWARE.md": "14a593f6e9f215444c5aee9fc107facfd64047bd429ddd81179adb481d1ec63c",
     "state/HANDOFF_TEMPLATE.md": "df705f7fcbc3010134584cefac5c6adce11db63d27557e6c54e2bd9915aff90f",
     "state/catalog/base.json": "87e4a0ad37c9323306b2aa563ce7ce7afeed6cc81f9574b2ca2ad2728e4d9252",
@@ -44,7 +44,7 @@
     "tools/context_engine/meter.py": "54243738956d364eb1e4b5926917693f2b5b9810067249f340b6bee440b5e733",
     "tools/context_engine/pack.py": "239d540539633abcc5038cfded9cf7e792badea23b7cfd0d1577955c898fbc63",
     "tools/context_engine/paths.py": "2d7913712802d2f394b079e32248a6b4506be762bacc32dd2283ce85d0ceb629",
-    "tools/context_engine/privacy.py": "3ceb38a77ef747f6c06768d3d3bfa1595c3696d023ff51dadf388f34f866a53b",
+    "tools/context_engine/privacy.py": "48034e96b50b4edaa55371c1982d77b49caf753b2e97f92880a15f4d6568c0fa",
     "tools/context_engine/runtime-lock.json": "961d5a3ce22eee5304176629a22acdba8a8f43d72611479c99d0cd60bb90af8c",
     "tools/context_engine/setup.py": "2299b03b1eba4a002987836e7fc9ab4ddeae7cf9e90938391a3a66390a090789",
     "tools/context_engine/store.py": "d5604f29450d1718a4c078a70d4b2da8ae583bdbe8d0b808148fb3715dc12344",
@@ -77,5 +77,5 @@
   "profiles": [
     "software"
   ],
-  "revision": "48491d1d0a2a724bc4bab13ce1df1e9913f41f92"
+  "revision": "70779608375c4c3593e8d143b31a7a00298edfce"
 }
