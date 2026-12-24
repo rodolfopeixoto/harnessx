@@ -77,6 +77,12 @@ def content(name, project=None):
     return FILES[name][1]
 
 
+def without_vcs(text):
+    """Variante para pasta sem Git: com useIgnoreFile ligado, o Biome falha quando não há arquivo de ignore."""
+    return text.replace('"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true }',
+                        '"vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": false }')
+
+
 # Padrões que o kit já gravou e que a ferramenta fixada hoje rejeita ou avisa. O setup não sobrescreve
 # configuração do projeto: `setup --check` acusa o arquivo idêntico a um destes (LOCAL_GATE.md).
 OUTDATED = {

@@ -90,6 +90,14 @@ The procedure is [LOCAL_GATE.md](.rogp-orca/procedures/LOCAL_GATE.md).
 - `python3 .rogp-orca/tools/verify.py setup` installs the pinned tools
   and the `pre-commit`/`pre-push` hooks. `make install-hooks` copies
   `scripts/git-hooks/*`, which already carry the same gate block.
+- The gate queues itself: one heavy load at a time per machine, and every
+  step has a deadline. Run other heavy loads (builds, `make e2e-docker`,
+  Playwright, Lighthouse) with
+  `python3 .rogp-orca/tools/verify.py heavy -- <command>`; `verify.py queue`
+  shows who is running. Never wrap either in an external lock.
+- A step that may exceed 1 h needs an explicit deadline in `limits.steps`
+  of `gate.json`. Vitest and Playwright only honour the parallelism cap
+  when the command passes `$ROGP_GATE_JOBS`.
 - Project steps live in `.rogp-orca/gate.json`: `make coverage-gate`
   (race tests + coverage thresholds), `make build test-sh`,
   `make e2e-local`, `make dashboard-ci`; types run

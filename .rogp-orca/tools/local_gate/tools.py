@@ -25,12 +25,11 @@ from pathlib import Path
 import platform
 import re
 import shutil
-import subprocess
 import sys
 import tarfile
 import urllib.request
 
-from . import gitenv
+from . import gitenv, process
 
 LOCK = json.loads(Path(__file__).with_name("tools-lock.json").read_text(encoding="utf-8"))
 # Só o bloco Python: trocar um binário ou as regras não reinstala o venv.
@@ -186,16 +185,15 @@ def install_venv(log=print):
         shutil.rmtree(venv_dir())
     log(f"Criando venv do portão em {venv_dir()}")
     home().mkdir(parents=True, exist_ok=True)
-    created = subprocess.run([python, "-m", "venv", str(venv_dir())], capture_output=True, text=True)
+    created = process.run([python, "-m", "venv", str(venv_dir())])
     if created.returncode:
         raise ToolError("venv falhou: " + (created.stderr.strip()[-300:] or "sem detalhe")
                         + " (instale o pacote python3-venv do sistema)")
     requirements = home() / "requirements.lock.txt"
     requirements.write_text(requirements_text(), encoding="utf-8")
     log("Instalando ruff, yamllint e rumdl com versões e hashes fixos")
-    pip = subprocess.run([str(venv_bin("python")), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                          "--no-deps", "--only-binary=:all:", "--require-hashes", "-r", str(requirements)],
-                         capture_output=True, text=True)
+    pip = process.run([str(venv_bin("python")), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                       "--no-deps", "--only-binary=:all:", "--require-hashes", "-r", str(requirements)])
     if pip.returncode:
         raise ToolError("pip falhou: " + (pip.stderr.strip() or pip.stdout.strip())[-500:])
     missing = [t for t in VENV_TOOLS if not venv_bin(t).is_file()]
@@ -317,8 +315,7 @@ def install_go_tool(name, log=print):
     # Checksum sempre conferido no sumdb, mesmo que o ambiente do usuário o desligue.
     env = {**os.environ, "GOBIN": str(target.parent), "GOFLAGS": "-mod=mod", "GO111MODULE": "on",
            "GOSUMDB": "sum.golang.org", "GONOSUMDB": "", "GOPRIVATE": "", "GOINSECURE": ""}
-    built = subprocess.run([go, "install", f"{spec['package']}@{spec['version']}"], capture_output=True, text=True,
-                           env=env, cwd=str(home()))
+    built = process.run([go, "install", f"{spec['package']}@{spec['version']}"], env=env, cwd=str(home()))
     if built.returncode or not target.is_file():
         raise ToolError(f"go install {name} falhou: " + (built.stderr.strip() or built.stdout.strip())[-400:])
     return target
@@ -424,7 +421,7 @@ def install_ruby(log=print):
 
     def run(argv, what):
         try:
-            result = subprocess.run(argv, capture_output=True, text=True, env=command_env, cwd=str(folder))
+            result = process.run(argv, env=command_env, cwd=str(folder))
         except OSError as error:
             shutil.rmtree(folder, ignore_errors=True)
             raise ToolError(f"{what}: {error}") from error
@@ -489,7 +486,7 @@ def ensure(names, log=print):
                 install_ruby(log)
             else:
                 install_go_tool(name, log)
-        except (ToolError, OSError, tarfile.TarError, KeyError) as error:
+        except (ToolError, OSError, tarfile.TarError, KeyError, process.Expired) as error:
             problems.append(f"{name}: {error}")
     return problems
 

@@ -7,8 +7,10 @@
   python3 .rogp-orca/tools/verify.py check                # pendências (sai com 1 se houver)
   python3 .rogp-orca/tools/verify.py setup                # ferramentas fixadas, hooks Git e configs de lint
   python3 .rogp-orca/tools/verify.py status               # o último resultado vale para a árvore atual?
+  python3 .rogp-orca/tools/verify.py heavy -- <comando>   # outra carga pesada, na mesma fila da máquina
+  python3 .rogp-orca/tools/verify.py queue                # quem roda e quem espera a vez
 
-Manual: procedures/LOCAL_GATE.md. Decisão: decisions/GATE-001-portao-local.md.
+Manual: procedures/LOCAL_GATE.md. Decisões: decisions/GATE-001-portao-local.md e GATE-006 (fila e prazos).
 """
 from pathlib import Path
 import sys

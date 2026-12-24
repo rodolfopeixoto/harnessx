@@ -115,14 +115,39 @@ def excluded(path: str, patterns) -> bool:
                for p in patterns)
 
 
+# Sem Git não há .gitignore que tire dependências, bytecode e caches das ferramentas da lista.
+PRUNE = {".git", "node_modules", ".venv", "__pycache__", ".ruff_cache", ".rumdl_cache", ".mypy_cache", ".pytest_cache"}
+
+
+def cache_dirs() -> list[Path]:
+    """Caches do kit dentro do projeto quando não há Git: checkpoints, logs, evidência e backups."""
+    return [ROOT / ".rogp-orca/.cache", SUPPORT / ".cache"]
+
+
+def walk_files():
+    """Sem Git: arquivos do projeto, sem links, dependências, caches e o que o próprio kit gera."""
+    skip = {path.resolve() for path in cache_dirs()}
+    override = os.environ.get("ROGP_CONTEXT_DATA")
+    if override and Path(override).resolve() != ROOT:
+        skip.add(Path(override).resolve())
+    for folder, dirs, names in os.walk(ROOT):
+        here = Path(folder)
+        dirs[:] = [d for d in dirs if d not in PRUNE and (here / d).resolve() not in skip]
+        for name in names:
+            path = here / name
+            if not name.endswith(".pyc") and path.is_file() and not path.is_symlink():
+                yield path.relative_to(ROOT).as_posix()
+
+
 def project_files(include_support=False) -> list[str]:
-    """Arquivos rastreados e novos não ignorados, relativos à raiz, sem os excluídos em gate.json."""
+    """Arquivos rastreados e novos não ignorados, relativos à raiz, sem os excluídos em gate.json.
+
+    Sem Git, todos os arquivos da pasta menos os de `walk_files`."""
     if is_git():
         listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout.split("\0")
         names = sorted({n for n in listed if n and (ROOT / n).is_file() and not (ROOT / n).is_symlink()})
     else:
-        names = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*")
-                       if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts)
+        names = sorted(walk_files())
     patterns = list(config().get("exclude", []))
     kit_code = kit_code_rel()
     if kit_code and not include_support:

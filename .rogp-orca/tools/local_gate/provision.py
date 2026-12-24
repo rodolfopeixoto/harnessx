@@ -45,8 +45,9 @@ def lint_defaults(project, check=False):
             current = target.read_text(encoding="utf-8") if target.is_file() and not target.is_symlink() else None
             pending += [f"{name} é o padrão antigo do kit: {why} (procedures/LOCAL_GATE.md#configs-padrão-antigas)"
                         for old, why in defaults.OUTDATED.get(name, []) if current == old]
+            # Só a variante de decorators conta: o biome.json gravado antes ou depois do `git init` continua valendo.
             wanted = defaults.content(name, project)
-            if current is not None and current != wanted and current == content:
+            if current is not None and wanted != content and current in (content, defaults.without_vcs(content)):
                 pending.append(f"{name} é o padrão do kit sem a variante deste projeto ({defaults.DECORATORS_WHY}); "
                                f"apague-o e rode `verify.py setup` (procedures/LOCAL_GATE.md#biome-com-decorators)")
             continue
@@ -57,7 +58,7 @@ def lint_defaults(project, check=False):
             pending.append(f"{name} é link simbólico; não alterado")
             continue
         wanted = defaults.content(name, project)
-        target.write_text(wanted, encoding="utf-8")
+        target.write_text(wanted if env.is_git() else defaults.without_vcs(wanted), encoding="utf-8")
         created.append(name)
         done.append(f"Configuração padrão de lint instalada: {name}"
                     + (f" ({defaults.DECORATORS_WHY})" if wanted != content else ""))
@@ -103,7 +104,7 @@ def run(check=False, log=print, install=True, deps=False, deps_pending=False):
         report["pending"].append(f"Ferramentas do portão: {error}")
     pending, notes = githooks.install(check)
     report["pending"] += pending
-    report["done" if not check else "warnings"] += notes
+    report["warnings" if check or not env.is_git() else "done"] += notes
     pending, done = lint_defaults(project, check)
     report["pending"] += pending
     report["done"] += done

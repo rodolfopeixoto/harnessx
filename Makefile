@@ -308,8 +308,10 @@ dashboard-dev:
 dashboard-build:
 	cd web/dashboard && npm run build
 
+# The local gate exports ROGP_GATE_JOBS to cap parallelism; Vitest only honours
+# it as a flag. Outside the gate Vitest keeps its own default.
 dashboard-test:
-	cd web/dashboard && npm test -- --run
+	cd web/dashboard && npm test -- --run $(if $(ROGP_GATE_JOBS),--maxWorkers=$(ROGP_GATE_JOBS))
 
 # dashboard-ci / dashboard-typecheck: gate entry points; install from the
 # lockfile only when node_modules is missing.
