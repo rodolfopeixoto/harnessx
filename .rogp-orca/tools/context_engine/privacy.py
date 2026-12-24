@@ -21,9 +21,9 @@ SECRET = re.compile(
     r"eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}|"
     r"(?i:(password|senha|token|secret|api[_-]?key)\s*[:=]\s*\S+)|[\w.+-]+@[\w-]+\.[\w.-]+)")
 # Onde um caminho absoluto pode começar: depois de espaço, aspas, `=`, `:` ou início; de um `\\n` escrito por
-# extenso (saída em JSON); ou de uma opção curta colada (`-I/home/ana`).
+# extenso (saída em JSON); ou de uma opção curta colada (`-I/home/<pessoa>`).
 START = r"(?:(?<![\w.~$/-])|(?<=\\[nrt])|(?<=[\s'\"=]-[A-Za-z]))"
-# Um esquema sem servidor (`file:///srv/x`, `webpack-internal:///srv/x`) faz parte do caminho.
+# Um esquema sem servidor (`file:///srv/<pasta>`, `webpack-internal:///srv/<pasta>`) faz parte do caminho.
 PATH = re.compile(START + r"(?:[A-Za-z][\w+.-]*://)?(/(?!/)[^\s'\"`;|&<>(),\\]+)")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 TMP = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/var/tmp/")
@@ -37,7 +37,7 @@ COMMON = {"root", "user", "admin", "ubuntu", "runner", "app", "dev", "test", "lo
 REMOTE = re.compile(r"(?<![\w.@/-])([A-Za-z_][\w.-]*)@([A-Za-z0-9][\w.-]*[A-Za-z0-9]|\d{1,3}(?:\.\d{1,3}){3})(?=(:)|[\s'\"`;|&)]|$)")
 TOOLS = re.compile(r"\b(ssh|scp|rsync|sftp|mosh|ssh-copy-id)\b")
 IPV4 = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
-# Nome inteiro, como palavra ou segmento de caminho (/home/ana/, ana@host, "por ana."), nunca dentro de
+# Nome inteiro, como palavra ou segmento de caminho (/home/<pessoa>/, ana@host, "por ana."), nunca dentro de
 # outro nome: `.ana` (pasta oculta, como .rogp-orca para o usuário rogp-orca), `ana-2`, `ana.log`.
 WHOLE = r"(?<![\w.-]){}(?![\w-]|\.[\w-])"
 
@@ -122,9 +122,9 @@ def scrub_paths(text: str, root=None, home=None, tmp=None) -> str:
             return "<fora-do-projeto>"
         return match.group(0)
 
-    # Cor do terminal colada no caminho ("\\x1b[36m/srv/x") esconderia o começo dele.
+    # Cor do terminal colada no caminho ("\\x1b[36m/srv/<pasta>") esconderia o começo dele.
     text = ANSI.sub("", text or "")
-    # O token de PATH para no espaço: raiz, HOME ou tmp com espaço ("/home/um caminho") seriam cortados ao meio
+    # O token de PATH para no espaço: raiz, HOME ou tmp com espaço ("/home/<a b>") seriam cortados ao meio
     # e o resto vazaria. Esses caminhos conhecidos são trocados antes, pelo texto inteiro.
     known = [(base, lambda rest: rest[1:] or ".") for base in roots]
     known += [(t.rstrip("/"), lambda rest: "<tmp>") for t in temps]
