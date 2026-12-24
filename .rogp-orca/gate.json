@@ -23,10 +23,6 @@
         "reason": "relatório histórico de execução, mantido como evidência"
       },
       {
-        "path": ".rogp-orca/tools/context_engine/privacy.py",
-        "reason": "exemplos fictícios do filtro de caminhos do kit"
-      },
-      {
         "path": "internal/adapters/execprobe/probe_test.go",
         "reason": "caminho fictício usado como entrada do teste"
       },

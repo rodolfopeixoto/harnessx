@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from . import env, githooks, gitenv, hostpaths, iac, plan as planning, tools
+from . import env, githooks, gitenv, hostpaths, iac, plan as planning, process, tools
 
 CHUNK = 400
 TAIL_LINES = 60
@@ -50,7 +50,7 @@ def fingerprint():
 
 
 # ------------------------------------------------------------------ verificações internas
-def _builtin(step, project):
+def _builtin(step, project, jobs):
     name = step.builtin
     if name == "no_tests":
         return 1, ("Nenhum teste automático encontrado. Regra ROGP: todo projeto tem testes automáticos.\n"
@@ -81,7 +81,7 @@ def _builtin(step, project):
     if name == "secrets_worktree":
         return _secrets_worktree()
     if name == "sast":
-        return _sast(step, project)
+        return _sast(step, project, jobs)
     if name == "osv":
         return _osv()
     if name == "govulncheck":
@@ -93,7 +93,7 @@ def _builtin(step, project):
     raise ValueError(f"verificação interna desconhecida: {name}")
 
 
-def _resolve(argv, environment):
+def resolve(argv, environment):
     """Executável pelo PATH com shutil.which, que pula pastas ilegíveis do PATH. Sem resolver, o
     subprocess levantaria PermissionError (não FileNotFoundError) ao passar por uma delas."""
     if os.sep in argv[0]:
@@ -147,8 +147,8 @@ def _rubocop(step):
 def _run_capture(argv, cwd=None, expect_empty=False, empty_message="", input_text=None, extra_env=None):
     environment = {**gitenv.clean(), **(extra_env or {})}
     try:
-        result = subprocess.run(_resolve(argv, environment), cwd=str(cwd or env.ROOT), capture_output=True,
-                                text=True, input=input_text, env=environment)
+        result = process.run(resolve(argv, environment), cwd=str(cwd or env.ROOT), input_text=input_text,
+                             env=environment)
     except OSError as error:
         return 127, _not_found(argv, error)
     output = (result.stdout or "") + (result.stderr or "")
@@ -242,9 +242,9 @@ def _secrets_worktree():
                          "--log-level", "warn", *config], input_text=text)
 
 
-def _sast(step, project):
+def _sast(step, project, jobs):
     folder = tools.rules_dir()
-    argv = [tools.path("opengrep"), "scan", "--error", "--disable-version-check", "--quiet",
+    argv = [tools.path("opengrep"), "scan", "--error", "--disable-version-check", "--quiet", "--jobs", str(jobs),
             "--severity", "ERROR", "--severity", "WARNING"]
     for path in tools.rule_paths(step.files):
         argv += ["--config", path.relative_to(folder).as_posix()]
@@ -252,6 +252,8 @@ def _sast(step, project):
     kit_code = env.kit_code_rel()
     if kit_code:
         patterns.append(kit_code)
+    if not env.is_git():
+        patterns += [path.relative_to(env.ROOT).as_posix() for path in env.cache_dirs() if path.is_relative_to(env.ROOT)]
     for pattern in patterns:
         argv += ["--exclude", pattern]
     argv.append(str(env.ROOT))
@@ -323,10 +325,10 @@ def _govulncheck(step):
 
 
 # ------------------------------------------------------------------ execução
-def _execute(step, project, verbose):
+def _execute(step, project, verbose, jobs, sink):
     started = time.time()
     if step.builtin:
-        code, output = _builtin(step, project)
+        code, output = _builtin(step, project, jobs)
     else:
         cwd = env.ROOT / step.cwd
         command_env = {**(os.environ if step.git_index else gitenv.clean()), **step.env}
@@ -335,8 +337,7 @@ def _execute(step, project, verbose):
         for batch in batches:
             argv = ["sh", "-c", step.shell] if step.shell else [*step.argv, *batch]
             try:
-                result = subprocess.run(_resolve(argv, command_env), cwd=str(cwd), env=command_env, text=True,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                result = process.run(resolve(argv, command_env), cwd=str(cwd), env=command_env, merge=True, sink=sink)
                 if verbose:
                     sys.stdout.write(result.stdout or "")
                 chunks.append(result.stdout or "")
@@ -355,6 +356,22 @@ def _tail(output, size=1500):
     return text if len(text) <= size else re.sub(r"^\S*", "", text[-size:], count=1)
 
 
+def _written(sink, fallback=""):
+    """O que o passo já tinha escrito quando foi cortado."""
+    try:
+        return sink.read_text(encoding="utf-8", errors="replace") or fallback
+    except OSError:
+        return fallback
+
+
+def _expired(step, limit, output):
+    where = (f'limits.steps["{step.id}"] ou limits.step_seconds' if limit.kind == "do passo"
+             else "limits.total_seconds")
+    ending = "" if not output or output.endswith("\n") else "\n"
+    return (f"{output}{ending}Prazo {limit.kind} vencido: {limit.seconds:g}s ({where} no gate.json). O passo foi "
+            "encerrado com todos os processos dele; a saída acima vai até esse ponto.")
+
+
 def _save_log(path, text):
     """Grava o log do passo. Falhou: devolve o motivo, que reprova só esse passo."""
     try:
@@ -364,14 +381,20 @@ def _save_log(path, text):
     return None
 
 
-def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=None, record=True):
+def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=None, record=True, waited=0):
+    """Roda o plano dentro do prazo total. `waited` são os segundos de fila, que não contam no prazo."""
+    with process.deadline("total", plan.limits.total) as total:
+        return _run(plan, fail_fast, verbose, install, quiet, out, record, waited, total)
+
+
+def _run(plan, fail_fast, verbose, install, quiet, out, record, waited, total):
     out = out or sys.stdout
 
     def say(text=""):
         if not quiet:
             print(text, file=out, flush=True)
 
-    project = plan.project
+    project, limits = plan.project, plan.limits
     stamp = time.strftime("%Y%m%dT%H%M%S")
     logs = gate_dir() / "runs" / stamp
     logs.mkdir(parents=True, exist_ok=True)
@@ -389,14 +412,17 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
     else:
         missing = {p: f"{p}: não instalado (rode `verify.py tools install`)" for p, ok in state.items() if not ok}
     say(f"Portão local · estágio {plan.stage} · {env.ROOT}")
-    results, failed, stopped = [], False, False
+    unknown = sorted(set(limits.steps) - {step.id for step in plan.steps})
+    if unknown and plan.stage != "pre-commit":
+        plan.notes.append(f"limits.steps do gate.json cita passo que não está neste plano: {', '.join(unknown)}")
+    results, failed, stopped, over = [], False, False, False
     current = None
     for step in plan.ordered():
-        if step.phase != "deps" and not stopped and any(r["status"] == "falhou" for r in results
+        if step.phase != "deps" and not stopped and not over and any(r["status"] == "falhou" for r in results
                                                         if r["phase"] == "deps"):
             stopped = True
             say("\nDependências do projeto ausentes: nenhuma outra etapa rodou. Instale-as e rode o portão de novo.")
-        if stopped:
+        if stopped or over:
             results.append({"id": step.id, "phase": step.phase, "status": "não executado", "seconds": 0})
             continue
         if current != step.phase:
@@ -409,11 +435,24 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
         if absent:
             code, output, seconds = 1, "Ferramenta indisponível: " + "; ".join(absent), 0.0
         else:
+            sink, started = logs / f"{log_name(step.id)}.parcial", time.time()
             try:
-                code, output, seconds = _execute(step, project, verbose)
+                with process.deadline("do passo", limits.steps.get(step.id, limits.step)):
+                    code, output, seconds = _execute(step, project, verbose, limits.jobs, sink)
+            except process.Expired as error:
+                over = error.limit is total
+                code, seconds = process.TIMEOUT_CODE, round(time.time() - started, 1)
+                output = _expired(step, error.limit, _written(sink, error.output))
+            except process.Interrupted as error:
+                _save_log(logs / log_name(step.id), f"$ {step.describe()}\n(cwd {step.cwd})\n\n{_written(sink)}\n"
+                                                    f"Interrompido por {error}.")
+                sink.unlink(missing_ok=True)
+                say(f"\nPortão INTERROMPIDO por {error} em {step.id}, sem resultado · logs em {logs}")
+                raise
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 # Um passo que quebra reprova sozinho; os seguintes (inclusive segurança) ainda rodam.
                 code, output, seconds = 1, f"Erro ao executar o passo: {error}", 0.0
+            sink.unlink(missing_ok=True)
         problem = _save_log(logs / log_name(step.id), f"$ {step.describe()}\n(cwd {step.cwd})\n\n{output}")
         if problem:
             code, output = code or 1, output.rstrip() + "\n" + problem
@@ -446,15 +485,18 @@ def run(plan, fail_fast=False, verbose=False, install=True, quiet=False, out=Non
         say(f"Pendência: {pending}")
     failures = [r["id"] for r in results if r["status"] == "falhou"]
     warnings = [r["id"] for r in results if r["status"] == "aviso"]
+    if over:
+        say(f"\nPrazo total de {limits.total:g}s vencido: o resto do portão não rodou.")
     exit_code = 1 if failures else 0
     summary = (f"{len([r for r in results if r['status'] == 'ok'])} ok, {len(failures)} falha(s)"
                + (f": {', '.join(failures)}" if failures else "")
-               + (f"; aviso(s): {', '.join(warnings)}" if warnings else ""))
+               + (f"; aviso(s): {', '.join(warnings)}" if warnings else "")
+               + (f"; prazo total de {limits.total:g}s vencido" if over else ""))
     say(f"\nPortão {'APROVADO' if not exit_code else 'REPROVADO'} · {summary} · logs em {logs}")
     report = {"ts": now_iso(), "kind": "gate", "stage": plan.stage, "exit": exit_code, "summary": summary,
               "command": f"python3 {env.tools_rel()}/verify.py --stage {plan.stage}", "head": env.head(),
               "fingerprint": fingerprint(), "steps": results, "pending": plan.pending, "notes": plan.notes,
-              "warnings": hooks,
+              "warnings": hooks, "queue_seconds": waited,
               "logs": str(logs), "client": os.environ.get("ROGP_GATE_CLIENT")}
     if record:
         _record(report)

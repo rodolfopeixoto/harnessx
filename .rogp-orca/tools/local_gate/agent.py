@@ -62,4 +62,6 @@ def orientation():
     if not installed():
         return None
     return (f"[rogp-gate] Verificação local obrigatória: `python3 {env.tools_rel()}/verify.py` roda testes, lint, "
-            "tipos e segurança; os hooks pre-commit e pre-push a repetem. Rode antes de dizer que terminou.")
+            "tipos e segurança; os hooks pre-commit e pre-push a repetem. Rode antes de dizer que terminou. O portão "
+            "entra sozinho na fila da máquina: não o envolva em `flock`. Outra carga pesada (build, E2E, Lighthouse) "
+            f"vai por `python3 {env.tools_rel()}/verify.py heavy -- <comando>`; `verify.py queue` mostra a fila.")

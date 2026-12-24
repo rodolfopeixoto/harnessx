@@ -95,7 +95,8 @@ def with_block(current, name):
 def install(check=False):
     """Instala ou confere os dois hooks. Devolve (pendências, notas)."""
     if not env.is_git():
-        return ["Projeto sem Git: os hooks pre-commit e pre-push do portão não se aplicam; rode verify.py à mão"], []
+        # Nada a corrigir nesta pasta: é aviso, não pendência.
+        return [], ["Projeto sem Git: os hooks pre-commit e pre-push do portão não se aplicam; rode verify.py à mão"]
     folder, configured = hooks_dir()
     pending, notes = [], []
     manager = hookmanagers.detect()

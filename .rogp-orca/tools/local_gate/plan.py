@@ -27,7 +27,7 @@ import shlex
 import shutil
 import subprocess
 
-from . import defaults, dependencies, env, gitenv, hostpaths, tools
+from . import defaults, dependencies, env, gitenv, hostpaths, limits as limiting, tools
 from .detect import Project
 
 PHASES = ("deps", "tests", "lint", "types", "security", "advisory")
@@ -79,6 +79,7 @@ class Plan:
     skip: set = field(default_factory=set)
     covered: set = field(default_factory=set)
     missing_deps: list = field(default_factory=list)
+    limits: limiting.Limits = field(default_factory=limiting.Limits)
 
     def add(self, step):
         if step.id in self.skip:
@@ -328,6 +329,9 @@ def lint_steps(plan, files=None):
         else:
             argv = [tools.path("biome"), "lint", "--error-on-warnings", "--no-errors-on-unmatched"]
             cwd, files = ".", js
+            if not env.is_git() and not (env.ROOT / ".gitignore").is_file():
+                # Um biome.json com vcs.useIgnoreFile (o padrão do kit) aborta sem Git e sem .gitignore.
+                argv.append("--vcs-enabled=false")
             if not project.biome_config():
                 # A config padrão fica no cache, fora do Git: sem --vcs-root o Biome procura o .gitignore lá.
                 folder = Path(default_config_path("biome.json", project)).parent
@@ -345,7 +349,8 @@ def lint_steps(plan, files=None):
             for module in project.go_modules():
                 # Duas worktrees (ou o portão e um teste) rodando ao mesmo tempo não podem se barrar.
                 argv = [tools.path("golangci-lint"), "run", "--allow-parallel-runners",
-                        *([] if project.golangci_config(module) else ["--config", default_config_path(".golangci.yml")]),
+                        *([] if project.golangci_config(module) else
+                          ["--config", default_config_path(".golangci.yml"), "--concurrency", str(plan.limits.jobs)]),
                         "./..."]
                 plan.add(Step(f"lint:go-{module.strip('.') or 'raiz'}", "lint", f"golangci-lint em {module}", argv,
                               cwd=module, tools=("golangci-lint",)))
@@ -591,7 +596,7 @@ def build(stage="full", refs=None, project=None):
     if stage not in STAGES:
         raise ValueError(f"Estágio desconhecido: {stage} (use {', '.join(STAGES)})")
     project = project or Project()
-    plan = Plan(stage=stage, project=project)
+    plan = Plan(stage=stage, project=project, limits=limiting.load(project.config))
     skip = set((project.config.get("skip") or []))
     blocked = sorted(s for s in skip if s.startswith("security") or s.startswith("tests:ausentes"))
     if blocked:

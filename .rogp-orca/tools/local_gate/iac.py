@@ -24,11 +24,10 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-import subprocess
 import tarfile
 import tempfile
 
-from . import env, gitenv, tools
+from . import env, gitenv, process, tools
 
 SEVERITY = "HIGH,CRITICAL"
 # Código de saída do Trivy quando há achado. O Trivy sai com 1 em erro fatal, então achado precisa de outro.
@@ -218,8 +217,7 @@ def run(argv, offline=False, cwd=None, split=False):
     """(código, saída) ou, com split, (código, stdout, stderr). OSError (binário ausente, sem permissão) vira
     código 127 com o motivo."""
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, env=trivy_env(offline),
-                                cwd=str(cwd or env.ROOT))
+        result = process.run(argv, env=trivy_env(offline), cwd=str(cwd or env.ROOT))
     except OSError as error:
         message = f"Trivy não executou: {argv[0]}: {error.strerror or error}"
         return (127, "", message) if split else (127, message)
@@ -635,7 +633,7 @@ def resolve_input(target, work: Path, log=print):
         [cli, "save", "--format", "docker-archive", "-o", str(archive), target]
     log(f"Exportando {target} com {name} (só imagens locais; nada é baixado do registro)")
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, env=gitenv.clean())
+        result = process.run(argv, env=gitenv.clean())
     except OSError as error:
         raise tools.ToolError(f"{name} não executou: {error.strerror or error}") from error
     if result.returncode or not archive.is_file():

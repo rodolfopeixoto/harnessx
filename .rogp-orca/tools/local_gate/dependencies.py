@@ -17,7 +17,7 @@ import shlex
 import shutil
 import subprocess
 
-from . import env, gitenv
+from . import env, gitenv, process
 
 NODE_LOCKS = ("pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "package-lock.json", "npm-shrinkwrap.json")
 PYTHON_LOCKS = {"uv.lock": "uv sync --frozen", "poetry.lock": "POETRY_VIRTUALENVS_IN_PROJECT=true poetry install",
@@ -378,8 +378,11 @@ def install(items, log=print):
     done, problems = [], []
     for item in items:
         log(f"Instalando dependências: {item.shell()}")
-        result = subprocess.run(["sh", "-c", item.command], cwd=env.ROOT / item.folder, text=True,
-                                env=gitenv.clean(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            result = process.run(["sh", "-c", item.command], cwd=env.ROOT / item.folder, env=gitenv.clean(), merge=True)
+        except process.Expired as error:
+            problems.append(f"Dependências não instaladas: `{item.shell()}`: {error}")
+            continue
         if result.returncode:
             tail = "\n".join((result.stdout or "").rstrip().splitlines()[-15:])
             problems.append(f"Dependências não instaladas: `{item.shell()}` saiu com {result.returncode}\n{tail}")

@@ -2,7 +2,7 @@
 
 Regra dos projetos ROGP: nada roda no GitHub Actions. Testes automáticos, lint de tudo, checagem de tipos e análise de segurança rodam na máquina de quem trabalha, sempre, por um comando único e pelos hooks do Git. Projeto sem teste automático é pendência, nunca passa em silêncio.
 
-Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md), [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md) e [GATE-005](../decisions/GATE-005-dependencias-hooks-e-caminhos.md).
+Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md), [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md), [GATE-005](../decisions/GATE-005-dependencias-hooks-e-caminhos.md) e [GATE-006](../decisions/GATE-006-vez-prazos-e-orfaos.md).
 
 ## Uso diário
 
@@ -16,6 +16,8 @@ Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos
 | Saber se o último resultado vale para a árvore atual | `python3 .rogp-orca/tools/verify.py status` |
 | Ver a saída de todos os passos | `python3 .rogp-orca/tools/verify.py --verbose` |
 | Parar no primeiro erro | `python3 .rogp-orca/tools/verify.py --fail-fast` |
+| Rodar outra carga pesada (build, E2E, Lighthouse) | `python3 .rogp-orca/tools/verify.py heavy -- <comando>` |
+| Ver quem roda e quem espera na máquina | `python3 .rogp-orca/tools/verify.py queue` |
 | Escanear a imagem da release e gerar o SBOM (fora do portão) | `python3 .rogp-orca/tools/verify.py image <imagem>` |
 
 A saída mostra cada passo como `ok` ou `FALHOU`, com o fim da saída da ferramenta. O log completo de cada passo fica em `<git-path>/rogp-context/gate/runs/<data>/`, fora do Git. O comando sai com 0 só quando todos os passos passam.
@@ -46,6 +48,52 @@ O `pre-push` valida a árvore atual. Ele recusa o push quando a revisão enviada
 | Terraform, Kubernetes, Helm, Compose | — | `fmt -check` do `terraform` ou `tofu` do PATH que atende ao `required_version`; senão o OpenTofu fixado | — | regras de IaC do opengrep; `trivy config` (checagens embutidas e, no Compose, as políticas `ROGP-COMPOSE-*` do kit), reprovando em HIGH e CRITICAL |
 | YAML, JSON, TOML, Markdown | — | yamllint, JSON válido, TOML válido, rumdl | — | — |
 | Todas | — | — | — | gitleaks (segredos); caminhos absolutos da máquina |
+
+## Vez na máquina
+
+O portão carrega a máquina inteira. Por isso `full` e `pre-push` entram sozinhos numa fila, única por usuário e comum a todos os projetos e worktrees. O padrão é uma carga por vez, na ordem de chegada. `verify.py image`, `verify.py setup --deps` e `verify.py heavy` usam a mesma fila.
+
+- **Carga fora do portão:** `python3 .rogp-orca/tools/verify.py heavy -- pnpm build` espera a vez, roda o comando na pasta atual e sai com o código dele. O comando não tem terminal interativo, mas lê a entrada que vier por pipe. `--timeout SEGUNDOS`, antes do `--`, troca o prazo. Prazo vencido sai com 124.
+- **Durante a espera:** o portão mostra a posição e quem está rodando, ao entrar na fila e a cada 30 s. `verify.py queue` mostra projeto, PID, comando e tempo de cada um; `--json` dá o mesmo para programas.
+- **`pre-commit` não espera:** ele só olha os arquivos preparados e termina em segundos. Roda na hora, com prioridade baixa e o mesmo limite de paralelismo.
+- **Chamada aninhada:** um hook ou `verify.py` chamado por um comando que já tem a vez usa a mesma vez, sem esperar.
+- **Push com fila longa:** o Git abre a conexão antes do hook, e o servidor pode derrubá-la durante a espera. `python3 .rogp-orca/tools/verify.py heavy -- git push` espera primeiro e só depois conecta.
+- **Se o dono morre:** a vez é solta pelo sistema, inclusive com SIGKILL. Um guardião encerra antes os processos que ficaram, para a próxima carga não rodar junto com eles. Não há trava velha a apagar.
+- **Depois da espera:** o `pre-push` confere de novo se a árvore é a que vai ser enviada.
+
+A fila fica em `~/.local/state/rogp-gate`, na pasta pessoal do cadastro do sistema, mesmo que `HOME` ou `XDG_STATE_HOME` apontem para outro lugar. Se a pasta não puder ser usada, o portão reprova e diz o que fazer; ele nunca segue sem a fila. Não aponte projetos para pastas diferentes, porque cada pasta é uma fila separada.
+
+| Variável | gate.json | Padrão |
+|---|---|---|
+| `ROGP_GATE_LOCK_DIR` | `queue.dir` | `~/.local/state/rogp-gate` |
+| `ROGP_GATE_SLOTS` | `queue.slots` | 1 carga por vez |
+| `ROGP_GATE_JOBS` | `limits.jobs` | metade dos núcleos, dividida por `slots` |
+
+A variável vale mais que o gate.json e é o lugar da política da máquina. O limite de cargas é o de quem quer entrar: um projeto com 1 só entra com a máquina livre, mas outro com 2 pode entrar ao lado dele.
+
+**Prioridade e paralelismo.** Tudo roda com `nice` 10 e, no Linux com `ionice`, com a menor prioridade de disco do best-effort. O limite de paralelismo chega às ferramentas do kit (opengrep, golangci-lint) e às que leem o ambiente: Go, Cargo, testes do Rust, ruff, Biome, rumdl e `pytest -n auto`. Uma variável que você já definiu não é trocada. Vitest, Jest, Playwright e os testes do Rails ficam de fora: a variável deles vale mais que a configuração do projeto e religaria o paralelismo de uma suíte serial. Nesses casos, use `$ROGP_GATE_JOBS` no comando do projeto, como `vitest run --maxWorkers=$ROGP_GATE_JOBS`.
+
+### Transição do flock
+
+Antes da v0.8.0, cada worker envolvia o comando em `flock <arquivo>`. As duas formas convivem sem travar uma à outra: `flock <arquivo> python3 .rogp-orca/tools/verify.py` pega a trava antiga, depois espera a vez, e o portão nunca pede a trava antiga. A ordem é sempre a mesma.
+
+1. Atualize o kit nos projetos. Desde então o portão se serializa sozinho.
+2. Troque `flock <arquivo> python3 .rogp-orca/tools/verify.py` por `python3 .rogp-orca/tools/verify.py`, e `flock <arquivo> <comando>` por `python3 .rogp-orca/tools/verify.py heavy -- <comando>`, nas instruções, scripts e hooks do projeto.
+3. Quando ninguém mais citar o arquivo antigo, apague-o.
+
+Até o passo 2 terminar, um `flock <arquivo> <comando>` que não chama o `verify.py` não vê a fila nova e pode rodar junto com ela. Nunca ponha o `flock` por dentro da vez: na ordem trocada, os dois lados esperam um pelo outro. O `heavy` recusa um comando que começa com `flock`; escondido num script, só o prazo desfaz o impasse.
+
+## Prazos e encerramento
+
+Cada passo tem um prazo, e a rodada tem outro. O tempo na fila não conta. O padrão é 1 h por passo e 2 h no total, folgado de propósito: serve para soltar um passo preso, não para cobrar velocidade.
+
+- **Prazo do passo:** o passo reprova com `Prazo do passo vencido`, e os seguintes ainda rodam.
+- **Prazo total:** o passo em andamento reprova, e o resto fica como `não executado`. Se só faltava o `advisory`, que não reprova, o resultado se mantém.
+- **Encerramento:** o grupo inteiro de processos recebe TERM e, 10 s depois, KILL, junto com os descendentes que tenham aberto sessão própria. O log guarda o que o passo escreveu até ali.
+- **Ctrl-C, TERM e HUP:** encerram da mesma forma, sem gravar resultado, e saem com 130, 143 e 129.
+- **Processo deixado em segundo plano:** quando o comando de um passo termina, o que ficou no grupo dele é encerrado depois de 1 s. Um serviço que se desligou do comando em sessão própria (daemon) continua, e não segura a vez.
+
+O log de um passo em andamento fica em `<passo>.log.parcial`, na pasta da rodada. Se o portão for morto com SIGKILL, é esse arquivo que sobra.
 
 ## Como o portão descobre o projeto
 
@@ -99,6 +147,8 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
   "advisory": {"commands": ["python3 maintenance/check_sources.py"]},
   "deps": {"paths": ["mobile"]},
   "host_paths": {"allow": [{"path": "deploy/*.service", "reason": "caminho do serviço na VPS"}]},
+  "queue": {"slots": 1, "progress_seconds": 30},
+  "limits": {"step_seconds": 1800, "total_seconds": 5400, "steps": {"tests:gate-1": 3600}, "grace_seconds": 10, "jobs": 4},
   "exclude": ["vendor/**", "fixtures/**"],
   "skip": ["lint:markdown"]
 }
@@ -109,6 +159,8 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
 - `advisory` roda por último e informa sem reprovar. Serve para conferências que dependem de terceiros, como mudanças em referências externas.
 - `deps.paths` acrescenta pastas cujas [dependências](#dependências-do-projeto) o portão deve conferir.
 - `host_paths.allow` lista os arquivos que podem ter [caminho da máquina](#caminhos-da-máquina), com o motivo.
+- `queue` ajusta a [vez na máquina](#vez-na-máquina): `slots`, `dir` (absoluto ou com `~`) e `progress_seconds`, o intervalo das mensagens de espera.
+- `limits` ajusta os [prazos](#prazos-e-encerramento) em segundos, com exceções por ID de passo em `steps`, a tolerância entre TERM e KILL em `grace_seconds` e o paralelismo em `jobs`. Campo desconhecido em `queue` ou `limits` é recusado.
 - `exclude` tira caminhos de lint, SAST, caminhos da máquina e detecção de linguagem. Os segredos continuam varrendo tudo.
 - `skip` pula passos pelo ID mostrado em `plan`. Segurança e a falta de testes não podem ser puladas: o portão recusa.
 
@@ -132,6 +184,7 @@ Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check
 ## Hooks e agentes
 
 - **Git:** o `setup` instala `pre-commit` e `pre-push` com um bloco marcado logo depois do `#!`, antes de qualquer `exit` do projeto. O autosetup dos hooks post-merge, post-checkout e post-rewrite reinstala o bloco depois de cada atualização do kit. Com `core.hooksPath` versionado (`.githooks`), o kit não altera os arquivos do projeto: `setup --check` acusa pendência e mostra o bloco a acrescentar. Com lefthook, husky ou pre-commit, veja [Ferramentas de hooks](#ferramentas-de-hooks).
+- **Pasta sem Git:** os hooks não se aplicam, e o `setup` diz isso como aviso, sem pendência. Rode `verify.py` à mão. O portão lista os arquivos da pasta sem `.git`, dependências, caches de ferramentas e `.rogp-orca/.cache` (checkpoints, logs e backups do kit). O `biome.json` padrão é gravado com `vcs` desligado, e o `lint:js` passa `--vcs-enabled=false` quando também não há `.gitignore`.
 - **Hook sem verify.py:** os hooks valem para o repositório inteiro. Cada worktree decide pelo seu manifesto rastreado (`.consumer-kit.json`). Se ele lista `tools/verify.py` ou `tools/local_gate/` (ou o Git rastreia esses arquivos) e o `verify.py` não existe, a instalação está quebrada e o hook reprova: reinstale com `setup_project.py` ou restaure o arquivo. Numa branch com o kit numa revisão anterior ao portão (manifesto sem ele) ou sem kit nenhum, o hook avisa (`portão NÃO executado`) e deixa seguir; para a branch passar pelo portão, atualize o kit nela com `setup_project.py <projeto> --upgrade-from <revision do manifesto>`. Dentro dos hooks, o `GIT_DIR` que o Git exporta é descartado depois de achar a raiz, para o portão e o autosetup enxergarem a worktree certa, inclusive em worktree ligada.
 - **Agentes:** Claude Code, Codex, Gemini CLI e Antigravity recebem no início da sessão a regra de rodar o portão. No fim do turno, se há alterações ou commits não enviados que o portão ainda não aprovou, o hook pede ao agente que rode `verify.py` e corrija as falhas: Stop com `block` no Claude e no Codex, AfterAgent com `deny` no Gemini, Stop com `continue` no Antigravity. O pedido sai uma vez por estado da árvore e por sessão.
 - **MCP:** `run_verification` roda o portão (`stage`, `fail_fast`, `plan`). `verification_status` diz se o último resultado vale para a árvore atual.
