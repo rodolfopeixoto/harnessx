@@ -87,14 +87,23 @@ The procedure is [LOCAL_GATE.md](.rogp-orca/procedures/LOCAL_GATE.md).
 
 - `python3 .rogp-orca/tools/verify.py` before declaring any work done;
   fix the code, not the rule. `verify.py plan` lists the steps.
+- That file is only a launcher: the engine is installed once per machine
+  and shared by every project, worktree and branch. `rogp-gate <args>` is
+  the same command and also works on branches that still carry an old
+  engine copy. Without an engine, the launcher installs the version pinned
+  in `.rogp-orca/tools/engine.json` after checking its sha256. Never copy
+  the engine back into the repo.
+- Approved steps are reused while nothing they read has changed, so an
+  interrupted gate resumes where it stopped; `--force` runs everything.
 - `python3 .rogp-orca/tools/verify.py setup` installs the pinned tools
   and the `pre-commit`/`pre-push` hooks. `make install-hooks` copies
   `scripts/git-hooks/*`, which already carry the same gate block.
 - The gate queues itself: one heavy load at a time per machine, and every
   step has a deadline. Run other heavy loads (builds, `make e2e-docker`,
-  Playwright, Lighthouse) with
-  `python3 .rogp-orca/tools/verify.py heavy -- <command>`; `verify.py queue`
-  shows who is running. Never wrap either in an external lock.
+  Playwright, Lighthouse) with `rogp-gate heavy -- <command>`, or
+  `rogp-gate heavy --long -- <command>` for renders and other very long
+  loads; `rogp-gate queue` shows who is running. Never wrap either in an
+  external lock.
 - A step that may exceed 1 h needs an explicit deadline in `limits.steps`
   of `gate.json`. Vitest and Playwright only honour the parallelism cap
   when the command passes `$ROGP_GATE_JOBS`.

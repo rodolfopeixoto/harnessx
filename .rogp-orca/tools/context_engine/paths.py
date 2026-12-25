@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from local_gate import gitenv
+from . import gitenv
 
 TOOLS = Path(__file__).resolve().parents[1]
 SUPPORT = TOOLS.parent

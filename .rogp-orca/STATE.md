@@ -22,7 +22,7 @@ Levantamento de 2026-12-20, feito no GitHub (`gh pr list`, `gh issue list`, `gh 
 - **Versões divergentes.** A release mais nova é `v0.171.0` (2026-06-28). O topo do `CHANGELOG.md` é `v0.154.0`, e `Formula/harness.rb` declara `0.104.0`. Fonte: `gh release list`, `CHANGELOG.md`, `Formula/harness.rb`.
 - **Branches antigas.** 82 branches remotas (fora `release/*`) não são ancestrais do `develop`. 49 tiveram PR mergeado por squash. 32 nunca tiveram PR (`feature/p36`…`p60`, `p95`…`p134`, `chore/style-fixes`, todas de 2026-06-14 a 06-16), e o `CHANGELOG.md` cita entregas P45–P47 dessa faixa. Lacuna: não foi verificado se o conteúdo dessas 32 já está no `develop`.
 - **Toolchain e ambiente.** `go.mod` fixa `toolchain go1.26.5`. Na branch `chore/local-gate`, `internal/audit` passa com Go 1.27.5 (leitura do JSONL por `bytes.Reader`) e o hook instalado recebe 0755 mesmo com umask 077. Fonte: `verify.py` de 2026-12-20, no checkpoint `portao-local-r4`.
-- **CI.** Não há GitHub Actions: o portão local `python3 .rogp-orca/tools/verify.py` (também em `make ci` e nos hooks `pre-commit`/`pre-push`) roda testes, lint, tipos e segurança, e o PR leva a evidência dele.
+- **CI.** Não há GitHub Actions: o portão local `python3 .rogp-orca/tools/verify.py` (também em `make ci` e nos hooks `pre-commit`/`pre-push`) roda testes, lint, tipos e segurança, e o PR leva a evidência dele. Desde o kit v1.0.0, `verify.py` é o lançador do motor único da máquina (`rogp-gate`), e motor novo não pede PR aqui.
 
 ## Lacunas
 

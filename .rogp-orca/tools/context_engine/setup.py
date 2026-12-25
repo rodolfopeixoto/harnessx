@@ -11,10 +11,11 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 from . import catalog, clients, embed
-from .paths import ROOT, SUPPORT, data_dir, git, is_git, rel, tools_rel
+from .paths import ROOT, SUPPORT, TOOLS, data_dir, git, is_git, rel, tools_rel
 
 MANIFEST = ".consumer-kit.json"
 
@@ -33,11 +34,12 @@ def git_hook_block():
 
 
 def hooks_dir():
-    configured = git("config", "--get", "core.hooksPath").stdout.strip()
+    """Pasta dos hooks do projeto. A rota da máquina (portão local) também usa core.hooksPath e encadeia esta pasta."""
+    values = git("config", "--type=path", "--get-all", "core.hooksPath").stdout.splitlines()
+    configured = next((v for v in reversed(values) if v and not (ROOT / v / "gitconfig").is_file()), None)
     if configured:
         return None, configured
-    path = git("rev-parse", "--path-format=absolute", "--git-path", "hooks").stdout.strip()
-    return Path(path), None
+    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()) / "hooks", None
 
 
 def git_hooks(check=False):
@@ -112,12 +114,28 @@ def _runtime_ok():
 
 def local_gate(check, log):
     """Portão local (testes, lint, tipos, segurança): ferramentas, hooks pre-commit/pre-push e pendências."""
+    report: dict = {"pending": [], "warnings": [], "done": []}
+    if os.environ.get("ROGP_GATE", "").lower() in ("off", "0", "false"):
+        report["warnings"].append("Portão local desligado por ROGP_GATE=off (uso só nos testes do kit): "
+                                  "nada foi instalado nem conferido")
+        return report
+    verify = TOOLS / "verify.py"
+    if not verify.is_file():
+        report["pending"].append("Portão local ausente: copie tools/verify.py e tools/engine.json do kit (setup_project.py)")
+        return report
+    # O motor do portão é o da máquina, em outro processo. `check` não instala nada, nem o motor.
+    environment = {**os.environ, **({"ROGP_GATE_NO_INSTALL": "1"} if check else {})}
+    done = subprocess.run([sys.executable, "-B", str(verify), "check" if check else "setup", "--kit", "--json"], cwd=ROOT,
+                          env=environment, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    for line in done.stderr.splitlines():
+        log(line)
     try:
-        from local_gate import provision
-    except ImportError:
-        return {"pending": ["Portão local ausente: copie tools/verify.py e tools/local_gate/ do kit (setup_project.py)"],
-                "warnings": [], "done": []}
-    return provision.run(check=check, log=log)
+        found = json.loads(done.stdout)
+        return {key: found[key] for key in report}
+    except (ValueError, KeyError):
+        lines = done.stderr.strip().splitlines()
+        report["pending"].append("Portão local: " + (lines[0] if lines else f"verify.py saiu com {done.returncode}"))
+        return report
 
 
 def run(check=False, embeddings="auto", register=True, hooks=True, index=True, log=print, scope=None, gate=True):

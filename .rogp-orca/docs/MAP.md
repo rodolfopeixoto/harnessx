@@ -44,8 +44,8 @@ Tudo roda localmente; o repositório não tem `.github/workflows/`. O manual é 
 
 | Verificação | Comando | Definição |
 |---|---|---|
-| Portão local (testes, lint, tipos, segurança) | `python3 .rogp-orca/tools/verify.py` (o mesmo que `make ci`) | `.rogp-orca/gate.json`, `.rogp-orca/tools/verify.py` |
-| Ferramentas, hooks e configs de lint | `python3 .rogp-orca/tools/verify.py setup` (`setup --check` só confere) | `.rogp-orca/tools/local_gate/` |
+| Portão local (testes, lint, tipos, segurança) | `python3 .rogp-orca/tools/verify.py` (o mesmo que `make ci`) | `.rogp-orca/gate.json`; `.rogp-orca/tools/verify.py` é o lançador do motor único da máquina (comando `rogp-gate`) |
+| Ferramentas, hooks e configs de lint | `python3 .rogp-orca/tools/verify.py setup` (`setup --check` só confere) | motor da máquina; versão fixada em `.rogp-orca/tools/engine.json` |
 | Testes Go com race e limites de cobertura | `make coverage-gate` (no portão) | `scripts/coverage-gate.sh` |
 | Testes de shell | `make build test-sh` (no portão) | `scripts/tests/run-all.sh` |
 | E2E sem Docker | `make e2e-local` (no portão) | `Makefile` alvo `e2e-local` |

@@ -27,8 +27,9 @@ this repo. Reading this file before opening a tool call is mandatory.
 - **Local CI/CD only — no GitHub Actions.** The local gate
   (`python3 .rogp-orca/tools/verify.py`: tests, lint, types, security)
   also runs in the `pre-commit` and `pre-push` hooks. Never push without
-  it green; never use `--no-verify`. The gate queues itself; run other
-  heavy loads with `python3 .rogp-orca/tools/verify.py heavy -- <command>`.
+  it green; never use `--no-verify`. That file is a launcher for the
+  machine's single gate engine, same as the `rogp-gate` command. The gate
+  queues itself; run other heavy loads with `rogp-gate heavy -- <command>`.
   See `AGENTS.md` ("Local gate").
 - **Clean Architecture.** `domain` imports nothing. `app` imports `domain` +
   interfaces. `adapters` implement them.

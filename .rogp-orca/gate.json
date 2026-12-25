@@ -12,6 +12,12 @@
       "make dashboard-typecheck"
     ]
   },
+  "reuse": {
+    "outputs": [
+      "bin",
+      "coverage.out"
+    ]
+  },
   "exclude": [
     "testdata/**",
     "Formula/harness.rb"
