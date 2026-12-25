@@ -2,7 +2,7 @@
 
 Regra dos projetos ROGP: nada roda no GitHub Actions. Testes automáticos, lint de tudo, checagem de tipos e análise de segurança rodam na máquina de quem trabalha, sempre, por um comando único e pelos hooks do Git. Projeto sem teste automático é pendência, nunca passa em silêncio.
 
-Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md), [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md), [GATE-005](../decisions/GATE-005-dependencias-hooks-e-caminhos.md) e [GATE-006](../decisions/GATE-006-vez-prazos-e-orfaos.md).
+Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos hooks e na ferramenta MCP `run_verification` do servidor `rogp-context`). As decisões estão em [GATE-001](../decisions/GATE-001-portao-local.md), [GATE-002](../decisions/GATE-002-ferramentas.md), [GATE-003](../decisions/GATE-003-ruby-gerenciado.md), [GATE-004](../decisions/GATE-004-trivy-iac-e-imagem.md), [GATE-005](../decisions/GATE-005-dependencias-hooks-e-caminhos.md), [GATE-006](../decisions/GATE-006-vez-prazos-e-orfaos.md), [GATE-007](../decisions/GATE-007-motor-unico.md), [GATE-008](../decisions/GATE-008-retomada-por-passo.md), [GATE-009](../decisions/GATE-009-vigia-da-fila.md), [GATE-010](../decisions/GATE-010-limpeza.md), [GATE-011](../decisions/GATE-011-carga-longa.md) e [GATE-012](../decisions/GATE-012-painel-e-kit-minimo.md).
 
 ## Uso diário
 
@@ -17,7 +17,11 @@ Interface única: `python3 .rogp-orca/tools/verify.py` (na linha de comando, nos
 | Ver a saída de todos os passos | `python3 .rogp-orca/tools/verify.py --verbose` |
 | Parar no primeiro erro | `python3 .rogp-orca/tools/verify.py --fail-fast` |
 | Rodar outra carga pesada (build, E2E, Lighthouse) | `python3 .rogp-orca/tools/verify.py heavy -- <comando>` |
+| Rodar um render ou outra carga de muitos minutos | `rogp-gate heavy --long -- <comando>` ([carga longa](#carga-longa)) |
+| Saber se a máquina e os projetos estão em dia | `rogp-gate panel <pasta>` ([painel](#painel)) |
 | Ver quem roda e quem espera na máquina | `python3 .rogp-orca/tools/verify.py queue` |
+| Procurar carga travada e medir a fila | `rogp-gate watch` e `rogp-gate queue --report` ([vigia](#vigia-da-fila)) |
+| Clonar para verificar e limpar o que sobrou | `rogp-gate clone` e `rogp-gate clean` ([limpeza](#limpeza)) |
 | Escanear a imagem da release e gerar o SBOM (fora do portão) | `python3 .rogp-orca/tools/verify.py image <imagem>` |
 
 A saída mostra cada passo como `ok` ou `FALHOU`, com o fim da saída da ferramenta. O log completo de cada passo fica em `<git-path>/rogp-context/gate/runs/<data>/`, fora do Git. O comando sai com 0 só quando todos os passos passam.
@@ -49,6 +53,33 @@ O `pre-push` valida a árvore atual. Ele recusa o push quando a revisão enviada
 | YAML, JSON, TOML, Markdown | — | yamllint, JSON válido, TOML válido, rumdl | — | — |
 | Todas | — | — | — | gitleaks (segredos); caminhos absolutos da máquina |
 
+## Motor único da máquina
+
+O portão tem uma instalação por usuário, em `~/.local/share/rogp-gate`, e todos os projetos, worktrees e branches usam a versão ativa. O projeto guarda só o lançador (`tools/verify.py`), a versão a instalar na falta de motor (`tools/engine.json`), o `gate.json` e as configs de lint. Atualizar a máquina uma vez vale para todos, sem commit nem merge.
+
+| Preciso de | Comando |
+|---|---|
+| Ver a versão ativa e se está íntegra | `python3 .rogp-orca/tools/verify.py machine status` |
+| Instalar e ativar a versão do kit | `python3 base/tools/verify.py machine install`, num checkout do kit rogp-templates |
+| Voltar à versão anterior | `python3 .rogp-orca/tools/verify.py machine rollback` |
+| Ativar outra versão instalada | `python3 .rogp-orca/tools/verify.py machine activate <versão>` |
+| Ligar a rota dos hooks nos projetos de uma pasta | `python3 .rogp-orca/tools/verify.py machine adopt <pasta>` |
+| Ver o que cada hook de cada worktree executa | `python3 .rogp-orca/tools/verify.py machine projects <pasta>` (`--json` para programas) |
+| Pôr o comando `rogp-gate` no PATH e avisar os agentes | `python3 .rogp-orca/tools/verify.py machine shortcut` (`--remove` desfaz) |
+| Desligar a rota e devolver os hooks anteriores | `python3 .rogp-orca/tools/verify.py machine leave <pasta>` |
+
+Fora de um projeto, ou numa branch sem o lançador, use `python3 ~/.local/share/rogp-gate/bin/verify.py`.
+
+- **Rota dos hooks:** o `setup` e o `machine adopt` acrescentam um `include` no fim do `.git/config`, comum a todas as worktrees. Com ele, o Git executa os hooks da máquina, que rodam primeiro o hook do projeto naquela branch e depois o portão. Vale também para branch anterior ao kit, `core.hooksPath` versionado, lefthook, husky e pre-commit. Nenhum arquivo versionado muda. Se o hook do projeto falha, o portão não roda, e o commit ou push para ali.
+- **Branch com a cópia antiga do motor:** o hook chega ao motor da máquina. À mão, use `rogp-gate`, que `machine shortcut` põe em `~/.local/bin`: ele roda o motor da máquina na worktree em que você está, com os mesmos argumentos do `verify.py`. O mesmo comando acrescenta um aviso às instruções globais dos agentes que existirem (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` e `~/.gemini/config/GEMINI.md`, do Antigravity), para usarem `rogp-gate` onde o texto da branch manda rodar o `verify.py`.
+- **O que o `rogp-gate` não alcança:** quem digita `python3 .rogp-orca/tools/verify.py` numa branch antiga, um script do projeto (package.json, Makefile) que chama esse caminho, um agente que ignore o aviso e uma sessão aberta antes dele. Nesses casos roda a cópia da branch, porque o Python abre aquele arquivo e nada fora dele é consultado antes. `machine projects` mostra essas cópias em `chamada à mão`.
+- **Troca com o portão rodando:** quem já começou termina na versão em que começou. A próxima chamada usa a nova.
+- **Motor corrompido:** cada chamada confere o sha256 de todos os arquivos. Se algo mudou, o commit e o push reprovam. `machine install` conserta e `machine rollback` volta à anterior.
+- **Clone novo ou outra máquina:** sem motor, o lançador baixa a tag de `engine.json`, confere o sha256 e só então instala e ativa. Sem rede, sem acesso ao repositório do kit ou com sha256 diferente, reprova. `ROGP_GATE_SOURCE` aponta outra origem Git, com a mesma conferência. Rode `verify.py setup` uma vez no clone: antes disso o Git não executa nenhum hook que o projeto não ative por conta própria.
+- **Hooks não cobertos:** `reference-transaction`, `post-index-change`, `push-to-checkout`, `proc-receive` e os do Perforce. Se o projeto tem um deles, `check` e `machine projects` acusam.
+
+`ROGP_GATE_ENGINE_HOME` muda a pasta e serve para testes: outra pasta é outro motor.
+
 ## Vez na máquina
 
 O portão carrega a máquina inteira. Por isso `full` e `pre-push` entram sozinhos numa fila, única por usuário e comum a todos os projetos e worktrees. O padrão é uma carga por vez, na ordem de chegada. `verify.py image`, `verify.py setup --deps` e `verify.py heavy` usam a mesma fila.
@@ -59,6 +90,7 @@ O portão carrega a máquina inteira. Por isso `full` e `pre-push` entram sozinh
 - **Chamada aninhada:** um hook ou `verify.py` chamado por um comando que já tem a vez usa a mesma vez, sem esperar.
 - **Push com fila longa:** o Git abre a conexão antes do hook, e o servidor pode derrubá-la durante a espera. `python3 .rogp-orca/tools/verify.py heavy -- git push` espera primeiro e só depois conecta.
 - **Se o dono morre:** a vez é solta pelo sistema, inclusive com SIGKILL. Um guardião encerra antes os processos que ficaram, para a próxima carga não rodar junto com eles. Não há trava velha a apagar.
+- **Fila travada:** se um processo suspenso segura o mutex, quem espera diz o PID e o nome dele após 10 s e continua esperando. `queue` desiste em 5 s, com saída 2. `kill -CONT <PID>` solta um processo suspenso.
 - **Depois da espera:** o `pre-push` confere de novo se a árvore é a que vai ser enviada.
 
 A fila fica em `~/.local/state/rogp-gate`, na pasta pessoal do cadastro do sistema, mesmo que `HOME` ou `XDG_STATE_HOME` apontem para outro lugar. Se a pasta não puder ser usada, o portão reprova e diz o que fazer; ele nunca segue sem a fila. Não aponte projetos para pastas diferentes, porque cada pasta é uma fila separada.
@@ -73,6 +105,15 @@ A variável vale mais que o gate.json e é o lugar da política da máquina. O l
 
 **Prioridade e paralelismo.** Tudo roda com `nice` 10 e, no Linux com `ionice`, com a menor prioridade de disco do best-effort. O limite de paralelismo chega às ferramentas do kit (opengrep, golangci-lint) e às que leem o ambiente: Go, Cargo, testes do Rust, ruff, Biome, rumdl e `pytest -n auto`. Uma variável que você já definiu não é trocada. Vitest, Jest, Playwright e os testes do Rails ficam de fora: a variável deles vale mais que a configuração do projeto e religaria o paralelismo de uma suíte serial. Nesses casos, use `$ROGP_GATE_JOBS` no comando do projeto, como `vitest run --maxWorkers=$ROGP_GATE_JOBS`.
 
+### Carga longa
+
+`rogp-gate heavy --long -- <comando>` roda uma carga de muitos minutos que pode dar lugar às outras, como um render de vídeo. Ela tem vez própria, uma por máquina, ao lado da fila comum: os portões não esperam por ela, nem ela por eles. A decisão e as medidas estão em [GATE-011](../decisions/GATE-011-carga-longa.md).
+
+- Roda com a menor prioridade de CPU e disco, e só começa com um terço da memória disponível.
+- O prazo é `limits.long_seconds`, de 6 h por padrão. `--timeout` troca numa chamada.
+- Dentro dela, outro `heavy --long` usa a mesma vez. Um portão ou `heavy` comum entra na fila comum.
+- Build, E2E e Lighthouse continuam no `heavy` sem `--long`: disputam porta e banco com os portões.
+
 ### Transição do flock
 
 Antes da v0.8.0, cada worker envolvia o comando em `flock <arquivo>`. As duas formas convivem sem travar uma à outra: `flock <arquivo> python3 .rogp-orca/tools/verify.py` pega a trava antiga, depois espera a vez, e o portão nunca pede a trava antiga. A ordem é sempre a mesma.
@@ -81,7 +122,46 @@ Antes da v0.8.0, cada worker envolvia o comando em `flock <arquivo>`. As duas fo
 2. Troque `flock <arquivo> python3 .rogp-orca/tools/verify.py` por `python3 .rogp-orca/tools/verify.py`, e `flock <arquivo> <comando>` por `python3 .rogp-orca/tools/verify.py heavy -- <comando>`, nas instruções, scripts e hooks do projeto.
 3. Quando ninguém mais citar o arquivo antigo, apague-o.
 
+`rogp-gate panel <pasta>` lista as travas que ainda seguram carga pesada. Trava que protege arquivo de dados está certa e fica.
+
 Até o passo 2 terminar, um `flock <arquivo> <comando>` que não chama o `verify.py` não vê a fila nova e pode rodar junto com ela. Nunca ponha o `flock` por dentro da vez: na ordem trocada, os dois lados esperam um pelo outro. O `heavy` recusa um comando que começa com `flock`; escondido num script, só o prazo desfaz o impasse.
+
+## Retomada
+
+Cada passo aprovado fica registrado com tudo que ele enxerga. Se o portão morre no meio, por Ctrl-C, SIGKILL ou queda da máquina, rode o mesmo comando: ele reaproveita o que já aprovou e continua no passo que faltava. O mesmo vale para o push logo depois de um portão completo. O relatório marca cada passo reaproveitado com a data, a duração original e a pasta, e diz o que mudou quando um passo precisou rodar de novo.
+
+| Preciso de | Como |
+|---|---|
+| Rodar tudo de novo | `python3 .rogp-orca/tools/verify.py --force`; num push, `ROGP_GATE_FORCE=1 git push` |
+| Nunca reaproveitar um passo | `"reuse": {"never": ["tests:gate-1"]}` no gate.json |
+| Declarar pasta gerada pelos próprios comandos | `"reuse": {"outputs": ["dist", ".next"]}` no gate.json |
+
+Um passo só é reaproveitado se nada disto mudou:
+
+- **Arquivos do projeto:** conteúdo e permissão dos rastreados e dos novos. Commitar o mesmo conteúdo não muda nada, salvo se o código do projeto cita o Git; nesse caso contam também HEAD, branch, tags, remotos, status e a pasta.
+- **Arquivos ignorados pelo Git:** `.env`, `node_modules`, `.venv` e qualquer outro, inclusive o alvo de um link para fora do projeto. Ficam de fora os caches que as ferramentas refazem (`__pycache__`, `.pytest_cache` e semelhantes) e as saídas de comandos: `.coverage*`, `coverage`, `test-results`, `.turbo`, `*.tsbuildinfo` e o que está em `reuse.outputs`. As ferramentas fixadas do kit não leem ignorados.
+- **Motor, ferramentas e comando:** a versão do motor, as ferramentas fixadas e os executáveis que o comando, o Makefile e os scripts do package.json podem chamar.
+- **Configuração e ambiente:** o gate.json e as variáveis de ambiente, menos as do terminal e da sessão do agente. O registro guarda só um resumo curto de cada variável, nunca o valor.
+
+Validade, mesmo sem mudança:
+
+| Passo | Validade |
+|---|---|
+| Vulnerabilidades (`security:deps`, `security:govulncheck`), segurança do projeto e `advisory` | 6 h |
+| Outros comandos do projeto e `security:iac` | 24 h |
+| Lint, SAST e segredos com as ferramentas do kit | 30 dias |
+
+- **Na dúvida, roda.** Registro corrompido, arquivo ilegível ou entrada que mudou durante o passo fazem o passo rodar de novo. Reprovação nunca é reaproveitada, nem aprovação com aviso, como a da base de vulnerabilidades desatualizada. Instalação de dependências, `pre-commit` e a busca de segredos nos commits enviados rodam sempre.
+- **Comandos que dependem do anterior:** cada registro guarda também o estado das saídas no fim do passo. Se um comando do projeto precisa rodar depois de outros reaproveitados e essas saídas não estão mais como ficaram, os anteriores rodam antes dele, na ordem. É o caso de `coverage combine` depois de `coverage run`. Assim ele não reprova por falta delas nem aprova lendo as de outra rodada.
+- **Reprovação depois de comandos reaproveitados:** pode faltar algo que o portão não vê, como um banco preparado. Os comandos do projeto anteriores rodam de verdade e o passo roda de novo; só esse resultado vale. Sem nada reaproveitado antes dele, a reprovação é final na primeira vez. `advisory` fica fora dessa regra, porque não reprova.
+- **Reprovação apaga a aprovação antiga** do mesmo estado, inclusive com `--force`.
+- **Outra worktree:** reaproveita quando todas as entradas são iguais. Com `node_modules` ou `.venv` próprios, ou se o projeto lê o Git, a igualdade não se prova barato, e o resultado dos comandos do projeto vale só na worktree dele.
+- **Fila:** a espera não gasta a validade. Se todos os passos pesados já aprovaram este estado, o portão nem entra na fila.
+- **O que o portão não vê:** banco de dados, serviços, rede e arquivos fora do projeto, como `~/.npmrc`. Um passo que aprova por causa de um dado velho num deles não é percebido. Se um teste depende deles, use `reuse.never`.
+
+**Nova tentativa.** Um passo é repetido uma única vez, e só com falha de infraestrutura comprovada: o processo foi encerrado por um SIGKILL ou SIGTERM que o portão não mandou, ou faltou rede ao instalar ferramentas ou dependências ou ao baixar a base de vulnerabilidades. Teste, lint ou segurança que reprovam não se repetem, mesmo que a saída fale em rede. O log guarda as duas tentativas.
+
+O registro fica em `<git comum>/rogp-gate/steps`, fora do Git. Pode ser apagado a qualquer momento: o próximo portão só roda tudo.
 
 ## Prazos e encerramento
 
@@ -90,10 +170,117 @@ Cada passo tem um prazo, e a rodada tem outro. O tempo na fila não conta. O pad
 - **Prazo do passo:** o passo reprova com `Prazo do passo vencido`, e os seguintes ainda rodam.
 - **Prazo total:** o passo em andamento reprova, e o resto fica como `não executado`. Se só faltava o `advisory`, que não reprova, o resultado se mantém.
 - **Encerramento:** o grupo inteiro de processos recebe TERM e, 10 s depois, KILL, junto com os descendentes que tenham aberto sessão própria. O log guarda o que o passo escreveu até ali.
-- **Ctrl-C, TERM e HUP:** encerram da mesma forma, sem gravar resultado, e saem com 130, 143 e 129.
+- **Ctrl-C, TERM e HUP:** encerram da mesma forma, sem gravar resultado do passo cortado, e saem com 130, 143 e 129. A próxima chamada [continua dali](#retomada).
 - **Processo deixado em segundo plano:** quando o comando de um passo termina, o que ficou no grupo dele é encerrado depois de 1 s. Um serviço que se desligou do comando em sessão própria (daemon) continua, e não segura a vez.
 
 O log de um passo em andamento fica em `<passo>.log.parcial`, na pasta da rodada. Se o portão for morto com SIGKILL, é esse arquivo que sobra.
+
+## Vigia da fila
+
+`rogp-gate watch` roda uma vez, compara com a rodada anterior e sai em segundos. Não usa modelo. A decisão e os critérios estão em [GATE-009](../decisions/GATE-009-vigia-da-fila.md).
+
+| Preciso de | Comando |
+|---|---|
+| Procurar problemas agora | `rogp-gate watch` (`--json` para programas) |
+| Reler os achados da última rodada, sem medir | `rogp-gate watch --last` |
+| Ligar a ação nesta máquina | `rogp-gate watch --set act` |
+| Voltar a só observar | `rogp-gate watch --set observe` |
+| Ver espera, CPU, memória e ociosidade das cargas | `rogp-gate queue --report --days 7` |
+
+| Achado | O que faz com a ação ligada |
+|---|---|
+| Carga parada: sem CPU, disco, saída nem troca de passo por 20 min | encerra o dono e o grupo dele e libera a vez; o portão roda de novo e continua no passo que faltava |
+| Carga sem avanço, em dúvida, há 30 min | só avisa |
+| Dono da vez morto, com a vez ainda presa | encerra o que sobrou e libera a vez; não repete a carga |
+| Processo órfão do kit, sem portão nem guardião | encerra o grupo |
+| Processo sem registro que sobrou de uma carga | só avisa: pode ser um serviço de propósito |
+| Fila parada com a vez livre, ou mutex da fila preso | só avisa |
+| Serviço systemd em loop de reinício | só avisa |
+
+- **Observação é o padrão.** O vigia grava em `watch/log.jsonl`, na pasta da fila, o que faria, o motivo e as medidas. Aos 10 min ele já avisa de uma carga parada. Confira essas linhas antes de ligar a ação.
+- **`heavy` não é repetido.** O comando pode publicar ou migrar algo. O vigia encerra, avisa, e quem o pediu decide.
+- **Portão retomado:** roda `--stage full` na mesma pasta, com o ambiente do que foi encerrado, e grava a saída em `watch/retomada-*.log`. Um push encerrado não é refeito. Se o mesmo passo parar de novo em 24 h, o portão é encerrado, mas não roda outra vez.
+- **Nunca encerra** carga que não foi registrada por este motor, PID com outra hora de início, processo de outro usuário, nem árvore que contenha banco, Docker, systemd, Orca ou sessão de agente.
+- **Prazos:** `watch.json`, na pasta da fila, aceita também `warn_seconds`, `act_seconds`, `doubt_seconds`, `samples`, `interval_seconds` e `dead_seconds`. Arquivo inválido faz o vigia só observar.
+- **Fora do Linux** não há medida de avanço, e o vigia só avisa.
+
+### Automação do Orca
+
+O código de saída serve de pré-checagem: 0, há algo novo a decidir; 1, nada novo; 2, erro. O mesmo achado não acorda o agente de novo até mudar, e um que some e volta em 6 h não é novo. O kit não cria a automação. O comando é este, com a pasta de uma worktree existente:
+
+```bash
+orca automations create \
+  --name "Vigia da fila do portão" \
+  --trigger "*/10 * * * *" \
+  --provider claude \
+  --workspace "path:<pasta de uma worktree>" \
+  --reuse-session \
+  --precheck '"$HOME/.local/bin/rogp-gate" watch' \
+  --precheck-timeout 180 \
+  --prompt 'O vigia da fila achou algo novo. Rode `rogp-gate watch --last` e `rogp-gate queue`. Explique em português simples o que foi achado, o que o vigia fez ou faria e a menor ação para resolver. Somente leitura: não encerre processos, não reinicie serviços, não repita comandos heavy e não mude o modo do vigia.'
+```
+
+`orca automations run` ignora a pré-checagem. A cada 10 min, uma carga parada é avisada entre 10 e 20 min depois de parar, e encerrada entre 20 e 30.
+
+### Relatório da fila
+
+Cada carga que termina deixa uma linha em `history.jsonl`, na pasta da fila: quanto esperou, quanto durou, a CPU que usou e, a cada 5 s, a CPU e a memória livres da máquina inteira. `queue --report` resume e estima em que parte do tempo uma segunda carga caberia: até nos 10% de tempo mais ocupados sobraria CPU para uma carga maior que 90% das medidas, e memória para ela mais 10% da máquina.
+
+É uma estimativa. Ela não vê disputa por disco, porta ou banco, e com menos de 20 cargas medidas o relatório manda esperar. O limite não muda sozinho: quem decide usa `ROGP_GATE_SLOTS`. Cargas encerradas com SIGKILL e as anteriores à v0.11.0 não aparecem.
+
+## Painel
+
+`rogp-gate panel <pasta>...` responde num só lugar se está tudo em dia. Só lê, não usa a rede nem modelo, e tem prazo de 30 s para tudo (`--seconds` muda, `--json` serve a programas). A decisão está em [GATE-012](../decisions/GATE-012-painel-e-kit-minimo.md).
+
+| Mostra | Vira pendência quando |
+|---|---|
+| Motor ativo e anterior | não há versão ativa ou os arquivos mudaram |
+| Fila | o mutex está preso |
+| Vigia: modo, última rodada e achados | nunca rodou ou há achado aberto |
+| Última simulação de limpeza | nunca: é informação |
+| Propagação automática | há decisão aberta |
+| Kit e lançador de cada projeto, na branch de destino | estão abaixo do mínimo que o motor aceita |
+| Hooks de cada worktree | não chegam ao motor ativo |
+| Travas antigas, nos projetos e nos scripts soltos da pasta | seguram carga pesada fora da fila |
+
+- **A última linha decide:** `Tudo em dia.`, ou quantas pendências e quantos itens sem medida. Sai com 0 só no primeiro caso.
+- **O que não coube no prazo** aparece em `Não medido`, e o painel não diz que está em dia.
+- **As branches são as do último `fetch`.** `(deduzida)` avisa que o clone não sabe qual é a principal do `origin`.
+- **Trava consciente:** `# rogp-gate: trava mantida` na linha tira aquela trava da lista.
+- **Versão mínima:** um motor novo não pede PR nos projetos. O kit deles só vira pendência abaixo do mínimo, que sobe quando o lançador ou outro arquivo do projeto precisa mudar.
+
+## Limpeza
+
+`rogp-gate clean` lista o que o kit deixou e o que pode sair. Não apaga nada e não usa modelo. A decisão está em [GATE-010](../decisions/GATE-010-limpeza.md).
+
+| Preciso de | Comando |
+|---|---|
+| Criar um clone limpo para verificar um commit | `cd "$(rogp-gate clone)" && rogp-gate run --force` (`--ref` para outro commit) |
+| Simular a limpeza da máquina | `rogp-gate clean` |
+| Simular também as worktrees e os logs dos projetos de uma pasta | `rogp-gate clean <pasta> --seconds 120` |
+| Remover o que a simulação disse que pode sair | `rogp-gate clean --apply <código>` (`--only clone` para uma categoria) |
+
+A simulação separa três listas: o que pode sair, o que fica (com o impedimento) e o que é só informativo, porque não há prova de que o kit criou. Cada item traz caminho, tamanho, dias sem uso e motivo. O tamanho é o que a remoção devolve ao disco: arquivo com outro nome em outro lugar (hardlink) não conta.
+
+| Categoria | Prova de origem | Sai quando |
+|---|---|---|
+| `clone` | registro do `rogp-gate clone`, com o inode da pasta | 2 dias sem uso |
+| `motor` | sha256 da versão confere | não é a ativa nem a anterior, e foi instalada há mais de 1 dia |
+| `cache` | recibo que a instalação deixa na pasta | nem o motor ativo nem o anterior usam, há 7 dias |
+| `rodada` | marca que o portão grava na pasta de logs desde a v0.12.0 | 30 dias, e não é a última da worktree |
+| `fila` | registro do kit ou do vigia | 30 dias |
+| `worktree` | worktree do Git, integrada | 7 dias sem uso, com as condições abaixo |
+| `resto` | diário da própria limpeza | remoção que caiu no meio |
+
+- **Impede sempre:** processo com pasta ou arquivo aberto ali, alteração local, arquivo não rastreado, stash, submódulo, merge ou rebase em andamento, commit que só existe ali, outro disco montado dentro, link simbólico no caminho e arquivo ignorado que talvez não se refaça (`.env`, banco, planilha, `.rogp-orca/` local).
+- **Worktree também precisa** estar no remoto e integrada à branch de destino do `origin`, não estar travada, não ter terminal nem agente no Orca, não estar fixada e não ser citada por uma automação. Se o Orca não responde, ela fica. Merge com squash não prova integração, e ela também fica. A branch não é apagada.
+- **Nunca sai**, nem com a opção: `_to_delete/worktrees/2026-12-22/context-kit`, `_to_delete/worktrees/2026-12-22/guillemot` e qualquer caminho com uma pasta `backups` ou `kit-backups`.
+- **A remoção confere tudo de novo.** Ela exige o código de uma simulação de até 24 h e recusa o que mudou desde então. Tira o item do lugar com um rename, confere outra vez e só então apaga; se algo mudou nesse instante, ele volta. O log fica em `clean/log.jsonl`, na pasta da fila.
+- **Procura:** cada repositório achado sob a pasta traz as worktrees dele, onde estiverem. Um repositório dentro de outro não é procurado. Uma worktree recente, com sessão ou não integrada para no primeiro motivo, sem olhar o resto.
+- **Prazo:** 60 s por padrão, com a prioridade de disco mais baixa. O que não coube aparece como `não medido no prazo` e não pode sair.
+- **Sessões de automação do Orca só são listadas.** O Orca marca como terminada também a sessão cuja última mensagem faz uma pergunta. Feche-a pelo aplicativo depois de ler.
+- **Processos de outros usuários** e contêineres não deixam ver que arquivos usam. A simulação diz quantos são.
+- **Fora do Linux** nada é removido.
 
 ## Como o portão descobre o projeto
 
@@ -136,7 +323,11 @@ Tudo o que o kit grava em `state/` passa antes pelo mesmo tipo de filtro: comand
 
 ## gate.json
 
-Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
+Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais. Vale o arquivo da branch em que a worktree está, lido pelo motor da máquina:
+
+- **Branch sem gate.json**, inclusive anterior ao kit: o portão roda inteiro, com tudo detectado. Projeto sem testes automáticos reprova.
+- **gate.json antigo:** as chaves das versões anteriores do kit continuam valendo.
+- **Chave que o motor não reconhece:** erro com o nome dela e as chaves válidas, e o portão não roda. Corrija a grafia. Se a chave é de um kit mais novo, atualize o motor da máquina.
 
 ```json
 {
@@ -148,7 +339,8 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
   "deps": {"paths": ["mobile"]},
   "host_paths": {"allow": [{"path": "deploy/*.service", "reason": "caminho do serviço na VPS"}]},
   "queue": {"slots": 1, "progress_seconds": 30},
-  "limits": {"step_seconds": 1800, "total_seconds": 5400, "steps": {"tests:gate-1": 3600}, "grace_seconds": 10, "jobs": 4},
+  "limits": {"step_seconds": 1800, "total_seconds": 5400, "long_seconds": 21600, "steps": {"tests:gate-1": 3600}, "grace_seconds": 10, "jobs": 4},
+  "reuse": {"outputs": ["dist"], "never": ["tests:gate-2"]},
   "exclude": ["vendor/**", "fixtures/**"],
   "skip": ["lint:markdown"]
 }
@@ -160,13 +352,14 @@ Opcional, em `.rogp-orca/gate.json` ou na raiz. Todos os campos são opcionais.
 - `deps.paths` acrescenta pastas cujas [dependências](#dependências-do-projeto) o portão deve conferir.
 - `host_paths.allow` lista os arquivos que podem ter [caminho da máquina](#caminhos-da-máquina), com o motivo.
 - `queue` ajusta a [vez na máquina](#vez-na-máquina): `slots`, `dir` (absoluto ou com `~`) e `progress_seconds`, o intervalo das mensagens de espera.
-- `limits` ajusta os [prazos](#prazos-e-encerramento) em segundos, com exceções por ID de passo em `steps`, a tolerância entre TERM e KILL em `grace_seconds` e o paralelismo em `jobs`. Campo desconhecido em `queue` ou `limits` é recusado.
+- `limits` ajusta os [prazos](#prazos-e-encerramento) em segundos (`long_seconds` é o da [carga longa](#carga-longa)), com exceções por ID de passo em `steps`, a tolerância entre TERM e KILL em `grace_seconds` e o paralelismo em `jobs`.
+- `reuse` ajusta a [retomada](#retomada): `outputs` são pastas ou arquivos gerados pelos comandos do projeto e ignorados pelo Git, sem curinga; `never` são IDs de passos que rodam sempre.
 - `exclude` tira caminhos de lint, SAST, caminhos da máquina e detecção de linguagem. Os segredos continuam varrendo tudo.
 - `skip` pula passos pelo ID mostrado em `plan`. Segurança e a falta de testes não podem ser puladas: o portão recusa.
 
 ## Ferramentas fixadas
 
-As versões e os sha256 ficam em `tools/local_gate/tools-lock.json`. A instalação é por máquina, em `~/.cache/rogp-gate` (ou `ROGP_GATE_HOME`), e vale para todos os projetos e worktrees, na VPS Linux e no Mac (x86_64 e arm64).
+As versões e os sha256 ficam no `tools-lock.json` do motor. A instalação é por máquina, em `~/.cache/rogp-gate` (ou `ROGP_GATE_HOME`), e vale para todos os projetos e worktrees, na VPS Linux e no Mac (x86_64 e arm64).
 
 - **Binários:** gitleaks, opengrep, osv-scanner, hadolint, shellcheck, golangci-lint, OpenTofu (`tofu`), Trivy e biome. Saem das releases fixadas e só ficam executáveis depois de conferido o sha256. O `tofu` só é instalado em projeto com `.tf`. O Trivy só é instalado em projeto com Dockerfile, Compose, manifests do Kubernetes, chart Helm ou Terraform, ou no primeiro `verify.py image`.
 - **Trivy no portão (`security:iac`, no `full` e no `pre-push`):** analisa uma cópia só dos arquivos do Git e roda sem rede: as checagens vêm embutidas no binário fixado, e um módulo Terraform remoto nunca é baixado. As variáveis `TRIVY_*` e `GIT_*` do ambiente não passam para o processo, e a telemetria fica desligada. As checagens de Dockerfile que o hadolint já tem ficam de fora, para o mesmo achado não reprovar duas vezes (GATE-004).
@@ -183,16 +376,25 @@ Para atualizar as versões, rode `python3 maintenance/lock_gate_tools.py --check
 
 ## Hooks e agentes
 
-- **Git:** o `setup` instala `pre-commit` e `pre-push` com um bloco marcado logo depois do `#!`, antes de qualquer `exit` do projeto. O autosetup dos hooks post-merge, post-checkout e post-rewrite reinstala o bloco depois de cada atualização do kit. Com `core.hooksPath` versionado (`.githooks`), o kit não altera os arquivos do projeto: `setup --check` acusa pendência e mostra o bloco a acrescentar. Com lefthook, husky ou pre-commit, veja [Ferramentas de hooks](#ferramentas-de-hooks).
+- **Git:** o `setup` liga a [rota da máquina](#motor-único-da-máquina), que cobre todas as worktrees. Ele também põe nos hooks do `.git` um bloco marcado, logo depois do `#!`: com a rota, o bloco não faz nada; sem ela, chama o lançador ou reprova. Hooks versionados (`core.hooksPath`) não são alterados.
 - **Pasta sem Git:** os hooks não se aplicam, e o `setup` diz isso como aviso, sem pendência. Rode `verify.py` à mão. O portão lista os arquivos da pasta sem `.git`, dependências, caches de ferramentas e `.rogp-orca/.cache` (checkpoints, logs e backups do kit). O `biome.json` padrão é gravado com `vcs` desligado, e o `lint:js` passa `--vcs-enabled=false` quando também não há `.gitignore`.
-- **Hook sem verify.py:** os hooks valem para o repositório inteiro. Cada worktree decide pelo seu manifesto rastreado (`.consumer-kit.json`). Se ele lista `tools/verify.py` ou `tools/local_gate/` (ou o Git rastreia esses arquivos) e o `verify.py` não existe, a instalação está quebrada e o hook reprova: reinstale com `setup_project.py` ou restaure o arquivo. Numa branch com o kit numa revisão anterior ao portão (manifesto sem ele) ou sem kit nenhum, o hook avisa (`portão NÃO executado`) e deixa seguir; para a branch passar pelo portão, atualize o kit nela com `setup_project.py <projeto> --upgrade-from <revision do manifesto>`. Dentro dos hooks, o `GIT_DIR` que o Git exporta é descartado depois de achar a raiz, para o portão e o autosetup enxergarem a worktree certa, inclusive em worktree ligada.
+- **`GIT_DIR` nos hooks:** o que o Git exporta é descartado depois de achar a raiz, para o portão e o autosetup enxergarem a worktree certa, inclusive em worktree ligada. O hook do projeto o recebe como o Git o passou.
 - **Agentes:** Claude Code, Codex, Gemini CLI e Antigravity recebem no início da sessão a regra de rodar o portão. No fim do turno, se há alterações ou commits não enviados que o portão ainda não aprovou, o hook pede ao agente que rode `verify.py` e corrija as falhas: Stop com `block` no Claude e no Codex, AfterAgent com `deny` no Gemini, Stop com `continue` no Antigravity. O pedido sai uma vez por estado da árvore e por sessão.
 - **MCP:** `run_verification` roda o portão (`stage`, `fail_fast`, `plan`). `verification_status` diz se o último resultado vale para a árvore atual.
 - **Evidência:** cada rodada grava uma entrada `gate` em `evidence.jsonl` do motor de contexto, com estágio, resultado, passos que falharam, HEAD e impressão digital da árvore. O próximo `checkpoint` traz essa entrada no bloco "## Evidência" e a usa como "Verificação" quando o agente não escreve uma.
 
 ### Ferramentas de hooks
 
-lefthook, husky e pre-commit reescrevem os hooks do Git, e o bloco do kit sumia sem aviso. Por isso, `verify.py hooks install` (e o `setup`) registra o portão na config da ferramenta, que é versionada com o projeto. Versione a mudança.
+A [rota da máquina](#motor-único-da-máquina) roda o portão mesmo que a ferramenta reescreva os hooks dela. Para instalar ou atualizar esses hooks, passe pelo portão:
+
+```sh
+python3 .rogp-orca/tools/verify.py hooks tool -- lefthook install
+python3 .rogp-orca/tools/verify.py hooks tool -- pre-commit install
+```
+
+Sem o `hooks tool`, os dois falham: o lefthook tentaria gravar na pasta da máquina, que é somente leitura, e o pre-commit se recusa a instalar quando há `core.hooksPath`. O `npm install` com o pacote do lefthook mostra o erro e segue. O husky funciona direto.
+
+O `setup` também registra o portão na config da ferramenta, versionada com o projeto. É a segunda proteção, para um clone em que alguém instalou os hooks da ferramenta e ainda não rodou o `setup`. Com a rota ligada, o registro não roda o portão de novo. Versione a mudança.
 
 | Ferramenta | Registro |
 |---|---|
@@ -200,9 +402,9 @@ lefthook, husky e pre-commit reescrevem os hooks do Git, e o bloco do kit sumia 
 | husky | bloco do kit em `.husky/pre-commit` e `.husky/pre-push` |
 | pre-commit (3.2 ou mais novo) | `repo: local` no início de `.pre-commit-config.yaml`, com um hook por estágio |
 
-Se os hooks da ferramenta ainda não estão instalados, o kit os instala quando ela existe na máquina e não há outro hook no lugar. Sem ela, o bloco no hook do Git protege até lá. Quando a config está num formato que o kit não edita (TOML, JSON ou `extends` numa linha só), fica a pendência com o trecho a acrescentar.
+Se os hooks da ferramenta ainda não estão instalados, o kit os instala quando ela existe na máquina e não há outro hook no lugar. Quando a config está num formato que o kit não edita (TOML, JSON ou `extends` numa linha só), o `hooks install` mostra o trecho a acrescentar, sem pendência.
 
-`setup --check` acusa, e toda rodada do portão avisa no fim, quando um hook não chega ao portão: `o hook pre-push não chama o portão`. Para restaurar, rode `python3 .rogp-orca/tools/verify.py hooks install`.
+`setup --check` acusa, e toda rodada do portão avisa no fim, quando a worktree não passa pela rota. Para religar, rode `python3 .rogp-orca/tools/verify.py hooks install`.
 
 O pre-commit só informa a primeira referência de um `git push` com várias. Envie uma branch por vez.
 
@@ -251,7 +453,7 @@ O portão lê só `id`, `paths`, `statement` e `expired_at`, nas seções `misco
 `setup_project.py --check` e `rogp_context.py setup --check` incluem as pendências do portão:
 
 - ferramenta ausente ou com versão diferente do lock;
-- hook pre-commit ou pre-push ausente ou que não chama o portão, e portão não registrado no lefthook, husky ou pre-commit;
+- motor da máquina ausente ou corrompido, worktree fora da rota dos hooks, e portão não registrado no lefthook, husky ou pre-commit;
 - dependências do projeto ausentes (pendência no `verify.py`; aviso no setup do kit);
 - configuração de lint ausente para uma linguagem do projeto;
 - `.github/workflows/` presente;

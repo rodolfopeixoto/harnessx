@@ -27,7 +27,7 @@
   - Um passo que passa de 1 h reprova até o projeto declarar um prazo maior.
   - Um processo que um passo deixava em segundo plano no próprio grupo agora é encerrado quando o passo termina.
   - Enquanto houver `flock` antigo em comandos que não chamam o `verify.py`, eles podem rodar junto com a fila nova.
-  - Um dono suspenso (SIGSTOP) segura a vez: ele está vivo, e o prazo dele não anda. `verify.py queue` mostra quem é.
+  - Um dono suspenso (SIGSTOP) segura a vez: ele está vivo, e o prazo dele não anda. `verify.py queue` mostra quem é, e o vigia avisa ([GATE-009](GATE-009-vigia-da-fila.md)).
   - Dois usuários do sistema têm filas separadas.
 
 - **Condições para revisão:** cargas de usuários diferentes na mesma máquina, ou esperas longas com a máquina ociosa.

@@ -210,12 +210,25 @@ def on_stop(client, session, transcript, entry, already_continuing):
 
 
 def _gate(action, entry=None):
-    """Portão local (local_gate/agent.py): orientação no início e pedido de verificação no fim do turno."""
-    try:
-        from local_gate import agent
-    except ImportError:
+    """Portão local (motor da máquina, agent.py): orientação no início e pedido de verificação no fim do turno."""
+    verify = Path(__file__).resolve().parents[1] / "verify.py"
+    if os.environ.get("ROGP_GATE", "").lower() in ("off", "0", "false") or not verify.is_file():
         return None
-    return agent.orientation() if action == "orientation" else agent.request(entry)
+    seen = (entry or {}).get("gate_requested")
+    command = [sys.executable, "-B", str(verify), "agent", action, *(["--seen", seen] if seen else [])]
+    try:
+        # Um hook do agente não baixa nem instala o motor: isso é do setup e dos hooks do Git.
+        done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60,
+                              env={**os.environ, "ROGP_GATE_NO_INSTALL": "1"})
+        answer = json.loads(done.stdout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    except ValueError:
+        return ("[rogp-gate] O portão local não executa nesta máquina: "
+                + (done.stderr.strip().splitlines() or ["motor não instalado"])[0]) if action == "orientation" else None
+    if entry is not None and answer["seen"]:
+        entry["gate_requested"] = answer["seen"]
+    return answer["text"]
 
 
 def _latest_published():
