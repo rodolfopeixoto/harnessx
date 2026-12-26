@@ -44,9 +44,12 @@ isso por:
 ### 1.1 Instalação
 
 ```bash
-# binário pré-compilado
-curl -L https://github.com/rodolfopeixoto/harnessx/releases/latest/download/harness-darwin-arm64.tar.gz \
+# binário pré-compilado (Linux amd64; troque por linux-arm64, darwin-arm64 ou darwin-amd64 conforme sua plataforma)
+curl -fsSL https://github.com/rodolfopeixoto/harnessx/releases/latest/download/harness-linux-amd64.tar.gz \
   | tar xz -C /usr/local/bin
+
+# ou via instalador automático multiplataforma (detecta Linux/macOS e arquitetura):
+# curl -fsSL https://raw.githubusercontent.com/rodolfopeixoto/harnessx/main/scripts/install.sh | bash
 
 harness version           # confirma v0.151.0+
 ```
@@ -61,7 +64,7 @@ O que cada prompt faz e **por quê**:
 
 | Prompt | O que faz | Por que aceitar |
 |---|---|---|
-| `install missing tools? (git/uv/rg/jq/rclone)` | `brew install` | `rg` e `jq` são usados pelos sensores; `rclone` por backup |
+| `install missing tools? (git/uv/rg/jq/rclone)` | instala via gerenciador do sistema (`apt-get`/`dnf`/`pacman` no Linux; `brew install` no macOS) ou exibe orientação manual | `rg` e `jq` são usados pelos sensores; `rclone` por backup |
 | `pick the default adapter` | grava `.harness/config/active.yaml` | sem pin, todo `harness chat` precisa de `--adapter` |
 | `configure multi-adapter routing?` | grava `.harness/config/routes.yaml` | habilita routing por tag — planning vai para modelo barato, implementação para o forte |
 | `show backup recipe?` | imprime `harness backup quickstart` | desligar = sessões só vivem localmente |

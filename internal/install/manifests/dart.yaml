@@ -8,3 +8,9 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: dart}
+  - kind: apt
+    platform: {os: [linux]}
+    args: {package: dart}
+  - kind: pacman
+    platform: {os: [linux]}
+    args: {package: dart}

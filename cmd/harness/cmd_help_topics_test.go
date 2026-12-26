@@ -69,3 +69,13 @@ func TestHelpCmdUnknownTopic(t *testing.T) {
 		t.Error("unknown topic should error")
 	}
 }
+
+func TestHelpQuickstartUsesPortableDashboardGuidance(t *testing.T) {
+	body := topics["quickstart"]
+	if !strings.Contains(body, "http://localhost:7373") {
+		t.Errorf("quickstart missing dashboard URL: %s", body)
+	}
+	if strings.Contains(body, "\n  open http://localhost:7373") {
+		t.Errorf("quickstart must not assume macOS open command: %s", body)
+	}
+}

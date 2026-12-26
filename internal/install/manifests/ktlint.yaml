@@ -8,3 +8,12 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: ktlint}
+  - kind: apt
+    platform: {os: [linux]}
+    args: {package: ktlint}
+  - kind: dnf
+    platform: {os: [linux]}
+    args: {package: ktlint}
+  - kind: pacman
+    platform: {os: [linux]}
+    args: {package: ktlint}

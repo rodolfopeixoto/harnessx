@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -73,24 +75,103 @@ type toolCheck struct {
 	binary      string
 	purpose     string
 	installHint string
+	installCmd  []string
 }
 
-var onboardingTools = []toolCheck{
-	{"git", "git", "version control (required)", "brew install git"},
-	{"python3", "python3", "python scaffolds + venv", "brew install python"},
-	{"node", "node", "react/typescript scaffolds", "brew install node"},
-	{"uv", "uv", "python dep installer (used by --with-deps)", "brew install uv"},
-	{"rg", "rg", "secrets_scan + context provider", "brew install ripgrep"},
-	{"jq", "jq", "tutorial curl examples", "brew install jq"},
-	{"rclone", "rclone", "harness backup snapshot", "brew install rclone"},
+type onboardingToolSpec struct {
+	name       string
+	binary     string
+	purpose    string
+	brewPkg    string
+	aptPkg     string
+	dnfPkg     string
+	pacmanPkg  string
+	manualHint string
+}
+
+var onboardingToolSpecs = []onboardingToolSpec{
+	{name: "git", binary: "git", purpose: "version control (required)", brewPkg: "git", aptPkg: "git", dnfPkg: "git", pacmanPkg: "git"},
+	{name: "python3", binary: "python3", purpose: "python scaffolds + venv", brewPkg: "python", aptPkg: "python3", dnfPkg: "python3", pacmanPkg: "python"},
+	{name: "node", binary: "node", purpose: "react/typescript scaffolds", brewPkg: "node", aptPkg: "nodejs", dnfPkg: "nodejs", pacmanPkg: "nodejs"},
+	{name: "uv", binary: "uv", purpose: "python dep installer (used by --with-deps)", brewPkg: "uv", pacmanPkg: "uv", manualHint: "https://docs.astral.sh/uv/getting-started/installation/"},
+	{name: "rg", binary: "rg", purpose: "secrets_scan + context provider", brewPkg: "ripgrep", aptPkg: "ripgrep", dnfPkg: "ripgrep", pacmanPkg: "ripgrep"},
+	{name: "jq", binary: "jq", purpose: "tutorial curl examples", brewPkg: "jq", aptPkg: "jq", dnfPkg: "jq", pacmanPkg: "jq"},
+	{name: "rclone", binary: "rclone", purpose: "harness backup snapshot", brewPkg: "rclone", aptPkg: "rclone", dnfPkg: "rclone", pacmanPkg: "rclone"},
+}
+
+func onboardingTools() []toolCheck {
+	return onboardingToolsForOS(runtime.GOOS, exec.LookPath)
+}
+
+func detectSystemPackageManager(goos string, lookPath func(string) (string, error)) string {
+	if goos == "darwin" {
+		return "brew"
+	}
+	if goos != "linux" || lookPath == nil {
+		return ""
+	}
+	for _, mgr := range []string{"apt-get", "dnf", "pacman"} {
+		if _, err := lookPath(mgr); err == nil {
+			return mgr
+		}
+	}
+	return ""
+}
+
+func resolveToolInstall(spec onboardingToolSpec, goos, pkgMgr string) (string, []string) {
+	switch pkgMgr {
+	case "brew":
+		if spec.brewPkg != "" {
+			cmd := []string{"brew", "install", spec.brewPkg}
+			return strings.Join(cmd, " "), cmd
+		}
+	case "apt-get":
+		if spec.aptPkg != "" {
+			cmd := []string{"sudo", "apt-get", "install", "-y", spec.aptPkg}
+			return strings.Join(cmd, " "), cmd
+		}
+	case "dnf":
+		if spec.dnfPkg != "" {
+			cmd := []string{"sudo", "dnf", "install", "-y", spec.dnfPkg}
+			return strings.Join(cmd, " "), cmd
+		}
+	case "pacman":
+		if spec.pacmanPkg != "" {
+			cmd := []string{"sudo", "pacman", "-S", "--noconfirm", spec.pacmanPkg}
+			return strings.Join(cmd, " "), cmd
+		}
+	}
+	if spec.manualHint != "" {
+		return spec.manualHint, nil
+	}
+	if goos == "linux" {
+		return fmt.Sprintf("install %s via your Linux package manager", spec.name), nil
+	}
+	return fmt.Sprintf("install %s via your system package manager", spec.name), nil
+}
+
+func onboardingToolsForOS(goos string, lookPath func(string) (string, error)) []toolCheck {
+	pkgMgr := detectSystemPackageManager(goos, lookPath)
+	tools := make([]toolCheck, 0, len(onboardingToolSpecs))
+	for _, spec := range onboardingToolSpecs {
+		hint, cmd := resolveToolInstall(spec, goos, pkgMgr)
+		tools = append(tools, toolCheck{
+			name:        spec.name,
+			binary:      spec.binary,
+			purpose:     spec.purpose,
+			installHint: hint,
+			installCmd:  cmd,
+		})
+	}
+	return tools
 }
 
 var onboardingAdapters = []toolCheck{
-	{"claude", "claude", "Anthropic Claude Code CLI", "https://docs.claude.com/en/docs/claude-code"},
-	{"codex", "codex", "OpenAI Codex CLI", "https://github.com/openai/codex"},
-	{"antigravity", "antigravity", "Google Antigravity CLI (replaces Gemini CLI)", "https://antigravity.google/download"},
-	{"kimi", "kimi", "Moonshot Kimi CLI", "https://platform.moonshot.cn/"},
-	{"ollama", "ollama", "Local Ollama runtime", "https://ollama.com/"},
+	{name: "claude", binary: "claude", purpose: "Anthropic Claude Code CLI", installHint: "https://docs.claude.com/en/docs/claude-code"},
+	{name: "codex", binary: "codex", purpose: "OpenAI Codex CLI", installHint: "https://github.com/openai/codex"},
+	{name: "antigravity", binary: "antigravity", purpose: "Google Antigravity CLI (replaces Gemini CLI)", installHint: "https://antigravity.google/download"},
+	{name: "kimi", binary: "kimi", purpose: "Moonshot Kimi CLI", installHint: "https://platform.moonshot.cn/"},
+	{name: "ollama", binary: "ollama", purpose: "Local Ollama runtime", installHint: "https://ollama.com/"},
 }
 
 type onboardingResult struct {
@@ -114,7 +195,7 @@ func runOnboarding(ctx context.Context, out io.Writer, root string) error {
 
 func gatherOnboarding(ctx context.Context, root string) onboardingResult {
 	r := onboardingResult{HarnessV: version.Version}
-	for _, t := range onboardingTools {
+	for _, t := range onboardingTools() {
 		r.Tools = append(r.Tools, probeTool(ctx, t))
 	}
 	for _, t := range onboardingAdapters {

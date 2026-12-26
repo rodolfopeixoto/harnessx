@@ -102,6 +102,16 @@ func TestPipUserStrategyPlan(t *testing.T) {
 	}
 }
 
+func TestGemInstallStrategyPlan(t *testing.T) {
+	p, err := GemInstallStrategy{}.Plan(Manifest{Name: "ruby-lsp"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sliceHasFn(p.Command, "gem") || !sliceHasFn(p.Command, "install") || !sliceHasFn(p.Command, "ruby-lsp") {
+		t.Errorf("gem plan: %v", p.Command)
+	}
+}
+
 func TestPlanString(t *testing.T) {
 	p := Plan{Kind: "brew", Command: []string{"brew", "install", "x"}}
 	if !strings.Contains(p.String(), "brew") {

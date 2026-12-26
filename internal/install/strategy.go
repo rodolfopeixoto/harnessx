@@ -53,6 +53,7 @@ func NewRegistry() *StrategyRegistry {
 	r.Register(&CargoInstallStrategy{})
 	r.Register(&PipUserStrategy{})
 	r.Register(&ComposerGlobalStrategy{})
+	r.Register(&GemInstallStrategy{})
 	return r
 }
 
@@ -98,6 +99,8 @@ func strategyBinary(kind string) string {
 		return "cargo"
 	case "pip_user":
 		return "pip3"
+	case "gem_install":
+		return "gem"
 	}
 	return ""
 }
@@ -254,4 +257,15 @@ func (ComposerGlobalStrategy) Plan(m Manifest, args map[string]string) (Plan, er
 		pkg = m.Name
 	}
 	return Plan{Kind: "composer_global", Command: []string{"composer", "global", "require", pkg}}, nil
+}
+
+type GemInstallStrategy struct{}
+
+func (GemInstallStrategy) Kind() string { return "gem_install" }
+func (GemInstallStrategy) Plan(m Manifest, args map[string]string) (Plan, error) {
+	pkg := args["package"]
+	if pkg == "" {
+		pkg = m.Name
+	}
+	return Plan{Kind: "gem_install", Command: []string{"gem", "install", "--user-install", pkg}}, nil
 }

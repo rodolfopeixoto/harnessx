@@ -55,7 +55,14 @@ curl -fsSL "${url}"     -o "${tmp}/${target}.tar.gz"
 curl -fsSL "${sha_url}" -o "${tmp}/${target}.tar.gz.sha256"
 
 echo "→ verifying SHA-256"
-(cd "${tmp}" && shasum -a 256 -c "${target}.tar.gz.sha256")
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "${tmp}" && sha256sum -c "${target}.tar.gz.sha256")
+elif command -v shasum >/dev/null 2>&1; then
+  (cd "${tmp}" && shasum -a 256 -c "${target}.tar.gz.sha256")
+else
+  echo "neither sha256sum nor shasum found; cannot verify SHA-256 checksum" >&2
+  exit 1
+fi
 
 echo "→ extracting"
 tar -xzf "${tmp}/${target}.tar.gz" -C "${tmp}"

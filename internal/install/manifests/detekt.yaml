@@ -8,3 +8,12 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: detekt}
+  - kind: apt
+    platform: {os: [linux]}
+    args: {package: detekt}
+  - kind: dnf
+    platform: {os: [linux]}
+    args: {package: detekt}
+  - kind: pacman
+    platform: {os: [linux]}
+    args: {package: detekt}
