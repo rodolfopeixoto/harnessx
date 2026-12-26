@@ -3,7 +3,7 @@ import { Badge, Card } from "../ds";
 import { ActionService } from "../lib/actions";
 
 const STEPS = [
-  { id: "folder", label: "Choose folder", detail: "/Users/<you>/dev/<project>" },
+  { id: "folder", label: "Choose folder", detail: "~/projects/<project>" },
   { id: "stack", label: "Detect stack", detail: "go · node · ruby · python · container" },
   { id: "agents", label: "Probe agents", detail: "claude · codex · gemini · kimi · fake" },
   { id: "sensors", label: "Probe sensors", detail: "go vet · go test · dashboard build · stack audit" },

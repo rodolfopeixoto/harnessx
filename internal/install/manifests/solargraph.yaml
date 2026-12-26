@@ -8,3 +8,8 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: solargraph}
+  - kind: gem_install
+    args: {package: solargraph}
+  - kind: apt
+    platform: {os: [linux]}
+    args: {package: ruby-solargraph}

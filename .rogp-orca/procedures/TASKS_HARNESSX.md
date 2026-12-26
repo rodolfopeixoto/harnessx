@@ -72,7 +72,7 @@ Quando usar: o dono decide cortar uma versão. Release é local; não há pipeli
 
 1. Confirme a versão nova contra a última tag (`gh release list`) e atualize o `CHANGELOG.md`.
 2. Na branch e no commit escolhidos pelo dono, rode `VERSION=vX.Y.Z make cd`: dashboard, `make ci`, segurança, licenças, SBOM e `make release`. O release falha se um binário passar de 40 MiB.
-3. Confira as somas em `dist/` com `(cd dist && shasum -a 256 -c *.sha256)`.
+3. Confira as somas em `dist/` com `(cd dist && sha256sum -c *.sha256)` (no macOS sem `sha256sum`, use `shasum -a 256 -c *.sha256`).
 4. Gere a fórmula com `scripts/gen-brew-formula.sh vX.Y.Z > Formula/harness.rb` e publique os artefatos na release do GitHub.
 
 Prova de aceite: release no GitHub com tarballs e `.sha256`, `CHANGELOG.md` e `Formula/harness.rb` na mesma versão.

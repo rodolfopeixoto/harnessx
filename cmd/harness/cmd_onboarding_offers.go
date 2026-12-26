@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	mcppkg "github.com/ropeixoto/harnessx/internal/mcppkg"
@@ -119,9 +120,68 @@ func offerCiInstallMissing(ctx context.Context, in *bufio.Reader, out io.Writer,
 }
 
 func offerMissingToolInstalls(ctx context.Context, in *bufio.Reader, out io.Writer, tools []checkedTool) {
+	offerMissingToolInstallsWith(ctx, in, out, tools, runtime.GOOS, exec.LookPath, runToolInstallCommand)
+}
+
+func runToolInstallCommand(ctx context.Context, out io.Writer, args []string) error {
+	c := exec.CommandContext(ctx, args[0], args[1:]...)
+	c.Stdout = out
+	c.Stderr = out
+	return c.Run()
+}
+
+func commandAvailable(cmd []string, lookPath func(string) (string, error)) bool {
+	if len(cmd) == 0 {
+		return false
+	}
+	if lookPath == nil {
+		return true
+	}
+	bin := cmd[0]
+	if bin == "sudo" && len(cmd) > 1 {
+		bin = cmd[1]
+	}
+	_, err := lookPath(bin)
+	return err == nil
+}
+
+func resolveOfferInstallCmd(t toolCheck, goos string, lookPath func(string) (string, error)) []string {
+	cmd := t.installCmd
+	if len(cmd) == 0 && goos == "darwin" && strings.HasPrefix(t.installHint, "brew install ") {
+		args := strings.Fields(strings.TrimPrefix(t.installHint, "brew install "))
+		if len(args) > 0 {
+			cmd = append([]string{"brew", "install"}, args...)
+		}
+	}
+	if len(cmd) == 0 {
+		return nil
+	}
+	if cmd[0] == "brew" && goos != "darwin" {
+		return nil
+	}
+	if !commandAvailable(cmd, lookPath) {
+		return nil
+	}
+	if cmd[0] == "sudo" && len(cmd) > 1 && lookPath != nil {
+		if _, err := lookPath("sudo"); err != nil {
+			return cmd[1:]
+		}
+	}
+	return cmd
+}
+
+func offerMissingToolInstallsWith(
+	ctx context.Context,
+	in *bufio.Reader,
+	out io.Writer,
+	tools []checkedTool,
+	goos string,
+	lookPath func(string) (string, error),
+	runCmd func(context.Context, io.Writer, []string) error,
+) {
 	missing := []checkedTool{}
 	for _, t := range tools {
-		if !t.found && strings.HasPrefix(t.installHint, "brew install ") {
+		if !t.found && t.installHint != "" {
 			missing = append(missing, t)
 		}
 	}
@@ -130,23 +190,35 @@ func offerMissingToolInstalls(ctx context.Context, in *bufio.Reader, out io.Writ
 	}
 	fmt.Fprintln(out, "\n"+ui.Heading.Render("missing system tools"))
 	for _, t := range missing {
-		fmt.Fprintf(out, "  %s missing — install via %s ?\n", ui.Accent.Render(t.name), ui.Muted.Render(t.installHint))
-		if !askYesNo(in, out, "  install now?", true) {
-			fmt.Fprintln(out, "  skipped "+t.name)
+		cmd := resolveOfferInstallCmd(t.toolCheck, goos, lookPath)
+		if len(cmd) == 0 {
+			fmt.Fprintf(out, "  %s missing — install manually: %s\n", ui.Accent.Render(t.name), ui.Muted.Render(t.installHint))
 			continue
 		}
-		args := strings.Fields(strings.TrimPrefix(t.installHint, "brew install "))
-		bargs := append([]string{"install"}, args...)
-		fmt.Fprintln(out, "  → brew "+strings.Join(bargs, " "))
-		c := exec.CommandContext(ctx, "brew", bargs...)
-		c.Stdout = out
-		c.Stderr = out
-		if err := c.Run(); err != nil {
-			fmt.Fprintf(out, "  %s brew install %s failed: %v\n", ui.MarkFail(), t.name, err)
-			continue
-		}
-		fmt.Fprintln(out, "  "+ui.MarkSuccess()+" installed "+t.name)
+		promptAndRunToolInstall(ctx, in, out, t.name, cmd, runCmd)
 	}
+}
+
+func promptAndRunToolInstall(
+	ctx context.Context,
+	in *bufio.Reader,
+	out io.Writer,
+	name string,
+	cmd []string,
+	runCmd func(context.Context, io.Writer, []string) error,
+) {
+	cmdStr := strings.Join(cmd, " ")
+	fmt.Fprintf(out, "  %s missing — install via %s ?\n", ui.Accent.Render(name), ui.Muted.Render(cmdStr))
+	if !askYesNo(in, out, "  install now?", true) {
+		fmt.Fprintln(out, "  skipped "+name)
+		return
+	}
+	fmt.Fprintln(out, "  → "+cmdStr)
+	if err := runCmd(ctx, out, cmd); err != nil {
+		fmt.Fprintf(out, "  %s %s failed: %v\n", ui.MarkFail(), cmdStr, err)
+		return
+	}
+	fmt.Fprintln(out, "  "+ui.MarkSuccess()+" installed "+name)
 }
 
 func offerAdapterPin(ctx context.Context, in *bufio.Reader, out io.Writer, root string, adapters []checkedTool) error {

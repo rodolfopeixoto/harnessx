@@ -3,7 +3,11 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -286,5 +290,210 @@ func TestPickSuggestedAdapterEmptyWhenNoneFound(t *testing.T) {
 	}
 	if got := pickSuggestedAdapter(a, t.TempDir()); got != "" {
 		t.Errorf("want empty, got %q", got)
+	}
+}
+
+func fakeLookPath(bins ...string) func(string) (string, error) {
+	have := map[string]bool{}
+	for _, b := range bins {
+		have[b] = true
+	}
+	return func(name string) (string, error) {
+		if have[name] {
+			return "/usr/bin/" + name, nil
+		}
+		return "", errors.New("not found")
+	}
+}
+
+func TestOnboardingToolsForOS_DarwinUsesBrew(t *testing.T) {
+	tools := onboardingToolsForOS("darwin", fakeLookPath("brew"))
+	byName := map[string]toolCheck{}
+	for _, tc := range tools {
+		byName[tc.name] = tc
+	}
+	if got := byName["rg"].installHint; got != "brew install ripgrep" {
+		t.Errorf("darwin rg hint = %q, want brew install ripgrep", got)
+	}
+	if got := strings.Join(byName["uv"].installCmd, " "); got != "brew install uv" {
+		t.Errorf("darwin uv cmd = %q, want brew install uv", got)
+	}
+}
+
+func TestOnboardingToolsForOS_LinuxPackageManagers(t *testing.T) {
+	cases := []struct {
+		name     string
+		bins     []string
+		wantRG   string
+		wantNode string
+		wantUV   string
+	}{
+		{
+			name:     "apt",
+			bins:     []string{"apt-get"},
+			wantRG:   "sudo apt-get install -y ripgrep",
+			wantNode: "sudo apt-get install -y nodejs",
+			wantUV:   "https://docs.astral.sh/uv/getting-started/installation/",
+		},
+		{
+			name:     "dnf",
+			bins:     []string{"dnf"},
+			wantRG:   "sudo dnf install -y ripgrep",
+			wantNode: "sudo dnf install -y nodejs",
+			wantUV:   "https://docs.astral.sh/uv/getting-started/installation/",
+		},
+		{
+			name:     "pacman",
+			bins:     []string{"pacman"},
+			wantRG:   "sudo pacman -S --noconfirm ripgrep",
+			wantNode: "sudo pacman -S --noconfirm nodejs",
+			wantUV:   "sudo pacman -S --noconfirm uv",
+		},
+		{
+			name:     "no_manager_fallback",
+			bins:     nil,
+			wantRG:   "install rg via your Linux package manager",
+			wantNode: "install node via your Linux package manager",
+			wantUV:   "https://docs.astral.sh/uv/getting-started/installation/",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tools := onboardingToolsForOS("linux", fakeLookPath(tc.bins...))
+			byName := map[string]toolCheck{}
+			for _, item := range tools {
+				byName[item.name] = item
+				if strings.Contains(item.installHint, "brew") {
+					t.Errorf("linux %s tool %s unexpectedly suggests brew: %q", tc.name, item.name, item.installHint)
+				}
+			}
+			if got := byName["rg"].installHint; got != tc.wantRG {
+				t.Errorf("rg hint = %q, want %q", got, tc.wantRG)
+			}
+			if got := byName["node"].installHint; got != tc.wantNode {
+				t.Errorf("node hint = %q, want %q", got, tc.wantNode)
+			}
+			if got := byName["uv"].installHint; got != tc.wantUV {
+				t.Errorf("uv hint = %q, want %q", got, tc.wantUV)
+			}
+		})
+	}
+}
+
+func TestOfferMissingToolInstalls_LinuxAptRunsAptAndNeverBrew(t *testing.T) {
+	tools := onboardingToolsForOS("linux", fakeLookPath("apt-get", "sudo"))
+	checked := []checkedTool{}
+	for _, tc := range tools {
+		if tc.name == "rg" || tc.name == "uv" {
+			checked = append(checked, checkedTool{toolCheck: tc, found: false})
+		}
+	}
+
+	var executed [][]string
+	var out bytes.Buffer
+	offerMissingToolInstallsWith(
+		context.Background(),
+		bufio.NewReader(strings.NewReader("y\n")),
+		&out,
+		checked,
+		"linux",
+		fakeLookPath("apt-get", "sudo"),
+		func(_ context.Context, _ io.Writer, args []string) error {
+			executed = append(executed, append([]string(nil), args...))
+			return nil
+		},
+	)
+
+	if len(executed) != 1 {
+		t.Fatalf("expected 1 executed install (rg only), got %v", executed)
+	}
+	if got := strings.Join(executed[0], " "); got != "sudo apt-get install -y ripgrep" {
+		t.Errorf("executed cmd = %q, want sudo apt-get install -y ripgrep", got)
+	}
+	if !strings.Contains(out.String(), "uv missing — install manually:") {
+		t.Errorf("expected manual guidance for uv, got:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "brew ") {
+		t.Errorf("linux output should not mention brew:\n%s", out.String())
+	}
+}
+
+func TestOfferMissingToolInstalls_LinuxWithoutSudoDropsSudo(t *testing.T) {
+	tools := onboardingToolsForOS("linux", fakeLookPath("apt-get"))
+	var rg toolCheck
+	for _, tc := range tools {
+		if tc.name == "rg" {
+			rg = tc
+		}
+	}
+	var executed [][]string
+	offerMissingToolInstallsWith(
+		context.Background(),
+		bufio.NewReader(strings.NewReader("y\n")),
+		&bytes.Buffer{},
+		[]checkedTool{{toolCheck: rg, found: false}},
+		"linux",
+		fakeLookPath("apt-get"),
+		func(_ context.Context, _ io.Writer, args []string) error {
+			executed = append(executed, append([]string(nil), args...))
+			return nil
+		},
+	)
+	if len(executed) != 1 || strings.Join(executed[0], " ") != "apt-get install -y ripgrep" {
+		t.Errorf("expected apt-get without sudo, got %v", executed)
+	}
+}
+
+func TestOfferMissingToolInstalls_LinuxBlocksBrewHint(t *testing.T) {
+	var executed [][]string
+	var out bytes.Buffer
+	offerMissingToolInstallsWith(
+		context.Background(),
+		bufio.NewReader(strings.NewReader("y\n")),
+		&out,
+		[]checkedTool{{toolCheck: toolCheck{name: "jq", installHint: "brew install jq", installCmd: []string{"brew", "install", "jq"}}, found: false}},
+		"linux",
+		fakeLookPath("brew"),
+		func(_ context.Context, _ io.Writer, args []string) error {
+			executed = append(executed, args)
+			return nil
+		},
+	)
+	if len(executed) != 0 {
+		t.Errorf("linux must never execute brew, got %v", executed)
+	}
+	if !strings.Contains(out.String(), "install manually:") {
+		t.Errorf("expected manual fallback output, got:\n%s", out.String())
+	}
+}
+
+func TestOfferMissingToolInstalls_DarwinRunsBrew(t *testing.T) {
+	tools := onboardingToolsForOS("darwin", fakeLookPath("brew"))
+	var jq toolCheck
+	for _, tc := range tools {
+		if tc.name == "jq" {
+			jq = tc
+		}
+	}
+	var executed [][]string
+	var out bytes.Buffer
+	offerMissingToolInstallsWith(
+		context.Background(),
+		bufio.NewReader(strings.NewReader("y\n")),
+		&out,
+		[]checkedTool{{toolCheck: jq, found: false}},
+		"darwin",
+		fakeLookPath("brew"),
+		func(_ context.Context, _ io.Writer, args []string) error {
+			executed = append(executed, append([]string(nil), args...))
+			return nil
+		},
+	)
+	if len(executed) != 1 || strings.Join(executed[0], " ") != "brew install jq" {
+		t.Errorf("darwin expected brew install jq, got %v", executed)
+	}
+	if !strings.Contains(out.String(), "installed jq") {
+		t.Errorf("missing installed confirmation:\n%s", out.String())
 	}
 }

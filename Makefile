@@ -226,7 +226,11 @@ sbom:
 
 release: build
 	@rm -rf dist && mkdir -p dist
-	@for p in $(PLATFORMS); do \
+	@SHA256_CMD=$$(if command -v sha256sum >/dev/null 2>&1; then echo "sha256sum"; elif command -v shasum >/dev/null 2>&1; then echo "shasum -a 256"; fi); \
+	if [ -z "$$SHA256_CMD" ]; then \
+	  echo "✗ neither sha256sum nor shasum found" >&2; exit 1; \
+	fi; \
+	for p in $(PLATFORMS); do \
 	  os=$${p%/*}; arch=$${p#*/}; \
 	  ext=""; [ "$$os" = "windows" ] && ext=".exe"; \
 	  target="harness-$${os}-$${arch}"; \
@@ -240,10 +244,10 @@ release: build
 	  fi; \
 	  if [ "$$os" = "windows" ]; then \
 	    (cd dist && zip -q "$${target}.zip" "$${target}$${ext}" && \
-	      shasum -a 256 "$${target}.zip" > "$${target}.zip.sha256"); \
+	      $$SHA256_CMD "$${target}.zip" > "$${target}.zip.sha256"); \
 	  else \
 	    (cd dist && tar -czf "$${target}.tar.gz" "$${target}" && \
-	      shasum -a 256 "$${target}.tar.gz" > "$${target}.tar.gz.sha256"); \
+	      $$SHA256_CMD "$${target}.tar.gz" > "$${target}.tar.gz.sha256"); \
 	  fi; \
 	done
 	@echo
@@ -251,7 +255,11 @@ release: build
 	@ls -la dist/
 	@echo
 	@echo "verify locally:"
-	@echo "  (cd dist && shasum -a 256 -c *.sha256)"
+	@if command -v sha256sum >/dev/null 2>&1; then \
+	  echo "  (cd dist && sha256sum -c *.sha256)"; \
+	else \
+	  echo "  (cd dist && shasum -a 256 -c *.sha256)"; \
+	fi
 
 e2e: build
 	bash scripts/e2e-phase1.sh

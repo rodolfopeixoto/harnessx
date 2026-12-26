@@ -109,7 +109,7 @@ func resolveNewInputs(opts *newOptions, langs []string, out io.Writer) error {
 			cwd, _ := os.Getwd()
 			fallback := "./" + opts.stack + "-app"
 			fmt.Fprintf(out, "\ncurrent dir: %s\n", cwd)
-			fmt.Fprintln(out, "tip: use an absolute path (/Users/...) or relative (./, ../) — the project will land at <resolved> below.")
+			fmt.Fprintln(out, "tip: use an absolute path (/path/to/<project>) or relative (./, ../) — the project will land at <resolved> below.")
 			for attempt := 0; attempt < 3; attempt++ {
 				s, err := promptString(opts.stdin, out, "target dir", fallback)
 				if err != nil {

@@ -8,3 +8,5 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: ruby-lsp}
+  - kind: gem_install
+    args: {package: ruby-lsp}

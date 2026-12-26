@@ -73,3 +73,42 @@ func plan(t *testing.T, r *StrategyRegistry, m Manifest) Plan {
 	}
 	return p
 }
+
+func TestBundledManifests_LinuxStrategiesRegisteredAndNonBrew(t *testing.T) {
+	darwinOnly := map[string]bool{
+		"swift-format": true,
+		"swiftlint":    true,
+	}
+	names, err := ListBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := NewRegistry()
+	for _, name := range names {
+		m, err := LoadBundled(name)
+		if err != nil {
+			t.Fatalf("load %s: %v", name, err)
+		}
+		hasLinuxStrategy := false
+		for _, sm := range m.Strategies {
+			s, ok := reg.Get(sm.Kind)
+			if !ok {
+				t.Errorf("manifest %s uses unregistered strategy %q", name, sm.Kind)
+				continue
+			}
+			if _, err := s.Plan(m, sm.Args); err != nil {
+				t.Errorf("manifest %s strategy %s plan error: %v", name, sm.Kind, err)
+			}
+			if sm.Platform.Matches("linux", "amd64") {
+				if sm.Kind == "brew" {
+					t.Errorf("manifest %s must not use brew strategy for linux", name)
+				} else {
+					hasLinuxStrategy = true
+				}
+			}
+		}
+		if !darwinOnly[name] && !hasLinuxStrategy {
+			t.Errorf("manifest %s has no non-brew linux strategy", name)
+		}
+	}
+}

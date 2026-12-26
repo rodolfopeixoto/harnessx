@@ -96,16 +96,17 @@ docs(tutorial): English manual testing tutorial v0.4
 ## How to verify locally
 
 ```text
+REPO_ROOT="$PWD"  # run from the harnessx repository root
 cd /tmp && rm -rf p34-verify && mkdir p34-verify && cd p34-verify
 git init -q && git config user.email t@t && git config user.name t \
   && git config commit.gpgsign false
 echo seed > README.md && git add -A && git commit -q -m seed
 mkdir -p .harness/config/agents
-cp /Users/ropeixoto/dev/projects/harnessx/templates/agents/fake-real.yaml \
+cp "$REPO_ROOT/templates/agents/fake-real.yaml" \
    .harness/config/agents/
 # adjust binary path if needed
 
-bin=/Users/ropeixoto/dev/projects/harnessx/bin/harness
+bin="$REPO_ROOT/bin/harness"
 
 $bin feature "what is dependency injection" --agent fake-real
 $bin feature "create x.md with content: y" --agent fake-real --apply

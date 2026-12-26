@@ -25,7 +25,7 @@ var topics = map[string]string{
 
 Then open the dashboard:
   harness dashboard --addr :7373
-  open http://localhost:7373
+  # open http://localhost:7373 in your browser (Linux: xdg-open http://localhost:7373)
 `,
 	"agents": `Agents — install + login + use
 

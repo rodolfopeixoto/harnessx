@@ -8,6 +8,8 @@ strategies:
   - kind: brew
     platform: {os: [darwin]}
     args: {package: syft}
-  - kind: brew
+  - kind: pacman
     platform: {os: [linux]}
     args: {package: syft}
+  - kind: go_install
+    args: {package: github.com/anchore/syft/cmd/syft}
